@@ -1,5 +1,6 @@
 // 스케줄 줄을 고르고 묶고 세는 함수들. 화면은 이 함수들만 쓴다.
 import { addMonths, fmtKoYear, fmtMonthKo } from './dates.js';
+import { movedShipments, tileMove } from './dateMoves.js';
 import { TBD_BUYER, isTbdBuyer, isTbdOrigin } from './undecided.js';
 
 /** 날짜('yyyy-MM-dd')가 속한 시즌(7월 1일~다음 해 6월 30일)의 시작 해. 2027-03-05 → 2026 (서버 seasonYear_와 같다) */
@@ -195,6 +196,7 @@ export function buyerCards(data) {
     const first = pool[0];
     // 과일은 그 선적(같은 No.)의 앞으로의 줄 전부에서 모은다(같은 컨테이너에 상차일을 안 적은 줄이 있어도 빠지지 않게)
     const nextRows = first ? byNo.filter((r) => shipmentKey(r) === shipmentKey(first)) : [];
+    const tbdOrigin = rows.filter((r) => isTbdOrigin(r.origin)).length;
     return {
       buyer,
       order,
@@ -208,7 +210,9 @@ export function buyerCards(data) {
       count: rows.length, // 예정 수 = 앞으로의 스케줄 줄 수
       tbd: isTbdBuyer(buyer.name),
       // 칸 안 알림(2026-10-30 사용자 요청 "바둑판 안에 산지미정 1건 알람처럼"): 앞으로의 줄 중 미정 수
-      tbdOrigin: rows.filter((r) => isTbdOrigin(r.origin)).length,
+      tbdOrigin,
+      // 칸 가운데 날짜 바뀜 표시(2026-12-26 사용자 요청). 산지 미정 알림이 있으면 자리가 좁다
+      move: tileMove(movedShipments(rows, today), { tight: tbdOrigin > 0 }),
       tbdBuyer: rows.filter((r) => isTbdBuyer(r.buyer)).length
     };
   });
@@ -252,6 +256,8 @@ export function loadingDays(data, { past = false } = {}) {
     }
     d.rows.push(r);
   }
+  // 그날 줄의 ETA가 모두 같으면 날짜 제목 옆에, 다르면(빈 줄이 섞여도) 줄마다 적는다(2026-12-26 사용자 요청)
+  for (const d of days) d.eta = d.date && d.rows.every((r) => r.eta === d.rows[0].eta) ? d.rows[0].eta || '' : '';
   return days;
 }
 

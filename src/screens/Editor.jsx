@@ -3,15 +3,17 @@
 // - 복제는 같은 No.(같은 컨테이너)에 같은 값으로 열린다. 사이즈와 가격만 고치면 된다.
 // - 빈 칸이 있어도 저장한다(2026-11-10 사용자 요청 "빈칸을 모두 안 채워도 저장되게"). 바이어를 비우면 바이어 미정(@미정),
 //   ETA를 비우면 ETA 미정으로 저장된다. 빈 과일·운송·스펙은 목록에서 비어 보이고 JPG 미리보기가 알려 준다.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmtKoDateTime } from '../lib/dates.js';
 import { currencySymbol, fmtWon, moneyInput, parseMoney } from '../lib/money.js';
 import { containersOf, noYearOf, seasonYear, derivedSpecEn, lastCost, lastPrice, originsOf, seasonLabel, seasonStartIso, specEnOf, suggestNo } from '../lib/schedule.js';
 import { isPlainNo, planNo } from '../lib/noPlan.js';
 import { TBD_BUYER, TBD_ORIGIN, buyerLabel, isTbdBuyer, isTbdOrigin } from '../lib/undecided.js';
+import { baseFruit, breakeven, guideText, hasSpec, matchSpec, moreSpecs, parseCalc, specButtons, toggleSpec, workValues } from '../lib/breakeven.js';
 import { back, buyerPath, replace, setLeaveGuard } from '../router.js';
 import { Chip, DateField, Field, MoneyField, Segmented, SelectField, TextField } from '../components/Controls.jsx';
 import { IconAlert, IconClose, IconTrash } from '../components/icons.jsx';
+import PriceGuide from '../components/PriceGuide.jsx';
 
 // 회사(exporter)와 스펙 영어(specEn)는 따로 다룬다(아래 buildChanges).
 // 회사 칸은 화면에 없다(바이어 탭 기본 회사를 따름, 바꿀 땐 시트에서). 수량·메모도 시트에서만 다루고 앱은 건드리지 않는다.
@@ -108,6 +110,8 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
   const { form, touched } = st;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [allSpecs, setAllSpecs] = useState(false); // 스펙 더 보기
+  const calc = useMemo(() => parseCalc(data.calc), [data.calc]);
   const [deleteArmedAt, setDeleteArmedAt] = useState(0);
   const [saveKey] = useState(newSaveKey); // 응답만 끊겨 다시 눌러도 줄이 두 번 생기지 않게
   const alive = useRef(true);
@@ -157,12 +161,37 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
   const pickable = containers.filter((c) => c.upcoming &&
     !(mode === 'edit' && src && buyerToSave === src.buyer && String(c.no) === String(src.no) && c.noYear === noYearOf(src)));
   const costHint = form.fruit && form.specKo ? lastCost(data.rows, { fruit: form.fruit, specKo: form.specKo.trim() }, src && src.id) : {};
+  // 본전 가격 안내(2026-12-26 사용자 요청): 지금 친 값으로 바로 계산해 보여 주기만 한다(칸에는 넣지 않는다)
+  const live = {
+    id: mode === 'edit' && src ? src.id : '', buyer: buyerToSave, fruit: form.fruit, ship: form.ship, specKo: form.specKo, origin: form.origin,
+    qty: mode === 'edit' && src ? src.qty : '',
+    no: src && !asNext ? src.no : null, noYear: src ? src.noYear : null,
+    price: form.price, cost: form.cost, workCost: form.workCost
+  };
+  const guides = calc ? { price: breakeven(calc, data, live, 'price'), cost: breakeven(calc, data, live, 'cost') } : {};
+  const isPear = baseFruit(form.fruit) === '배';
+  const isBerry = baseFruit(form.fruit) === '딸기';
+  const workIn = workValues(form.workCost) === 'in';
+  const buttons = specButtons(calc, form.fruit);
+  const extra = allSpecs ? moreSpecs(calc, form.fruit, form.ship) : [];
   // 산지 칸 자동완성: 전에 쓴 산지 이름(많이 쓴 순)
   const origins = originsOf(data.rows).filter((o) => !isTbdOrigin(o));
   const originTbd = isTbdOrigin(form.origin);
   const etaBeforeLoad = form.eta && form.loadDate && form.eta < form.loadDate;
   // 지난 날짜 경고: 새 줄·복제는 언제나, 고치기는 ETA를 바꿨을 때만(원래 지난 줄은 조용히)
   const etaPast = form.eta && form.eta < data.today && (mode !== 'edit' || form.eta !== init.eta);
+
+  /** 작업비가 산지가에 들어 있다는 표시: '12,000(포함)'처럼 작업비 칸에 적어 둔다(시트에서도 보이게) */
+  function toggleWorkIn() {
+    if (workIn) {
+      const v = form.workCost.replace(/\(?[^\d,]*포함\)?/, '').trim();
+      update({ workCost: v === '0' ? '' : v });
+      return;
+    }
+    const [m] = matchSpec(calc, form.fruit, form.specKo);
+    const base = m && m.rows.find((r) => r.work);
+    update({ workCost: (form.workCost.trim() || (base ? moneyInput(base.work, 0) : '0')) + '(포함)' });
+  }
 
   /** 칸 하나를 바꾸고, 거기에 따라 채워지는 칸(스펙 영어, 바이어가 직전 값, 회사)을 같이 바꾼다 */
   function update(patch, touch = []) {
@@ -433,6 +462,17 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
               className={'input' + (specKnown && !touched.specEn ? ' soft' : '')} />
           </Field>
         </div>
+        {/* 자주 쓰는 스펙은 눌러서 넣는다(2026-12-26). 둘 이상 누르면 '4kg/450g*9pack'처럼 이어지고, 직접 써도 된다 */}
+        {buttons.length > 0 && (
+          <div className="chips">
+            {[...buttons, ...extra].map((b) => (
+              <Chip key={b} on={hasSpec(form.specKo, b)} onClick={() => update({ specKo: toggleSpec(form.specKo, b) })}>{b}</Chip>
+            ))}
+            <button type="button" className="chip spec-more" aria-expanded={allSpecs} onClick={() => setAllSpecs(!allSpecs)}>
+              {allSpecs ? '접기' : '스펙 더 보기'}
+            </button>
+          </div>
+        )}
         {form.specKo.trim() && form.fruit && (
           <p className="hint">
             {specInDict ? '한 번 쓴 스펙은 영어가 자동으로 채워져요. 고치면 이 스펙 전체에 반영돼요.'
@@ -468,13 +508,17 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
 
         {/* 산지담당 칸(산지가·작업비)과 바이어담당 칸(바이어가·상태)을 한 줄씩 묶었다. 누구나 다 고친다. */}
         <div className="row-2">
-          <Field label="산지가">
+          <Field label="산지가" hint={isBerry ? 'kg당' : ''}>
             <MoneyField value={form.cost} onChange={(v) => update({ cost: v }, ['cost'])} symbol="₩" label="산지가" />
           </Field>
-          <Field label="작업비" hint="참고">
+          <Field label="작업비" hint={workIn ? '산지가에 포함' : '참고'}>
             <MoneyField value={form.workCost} onChange={(v) => update({ workCost: v })} symbol="₩" label="작업비" />
           </Field>
         </div>
+        {isPear && calc && (
+          <div className="eta-tbd"><Chip on={workIn} onClick={toggleWorkIn}>작업비가 산지가에 포함</Chip></div>
+        )}
+        <Guide res={guides.cost} />
         {(hasValue(costHint.cost) && !form.cost) || (hasValue(costHint.workCost) && !form.workCost) ? (
           <div className="hint-chips">
             {hasValue(costHint.cost) && !form.cost && (
@@ -493,6 +537,7 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
           <MoneyField value={form.price} onChange={(v) => update({ price: v }, ['price'])}
             symbol={currencySymbol(currency)} decimal label="바이어가" />
         </Field>
+        <Guide res={guides.price} />
 
         {mode === 'edit' && (
           <div className="danger-zone">
@@ -523,6 +568,14 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
       </div>
     </div>
   );
+}
+
+/** 본전 안내. 숫자를 낼 수 없으면 까닭을 작게 적는다(조용히 틀린 값을 보이지 않게) */
+function Guide({ res }) {
+  if (!res) return null;
+  const g = guideText(res);
+  if (g) return <div className="guide-wrap" role="status"><PriceGuide guide={g} /></div>;
+  return res.reason ? <p className="hint">본전 계산: {res.reason}</p> : null;
 }
 
 function hasValue(n) {

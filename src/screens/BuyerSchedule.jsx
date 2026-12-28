@@ -5,9 +5,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { filterPeriod, fruitsInOrder, groupInNoOrder, seasonLabel, seasonStartIso, sortByNo, sortRecentFirst } from '../lib/schedule.js';
 import { fmtKo } from '../lib/dates.js';
 import { isTbdBuyer, rowsForBuyer } from '../lib/undecided.js';
+import { parseCalc, rowGuide } from '../lib/breakeven.js';
+import { movedShipments } from '../lib/dateMoves.js';
 import { useRemembered } from '../lib/uiMemory.js';
 import { navigate, back } from '../router.js';
 import ScheduleRow, { TableHead } from '../components/ScheduleRow.jsx';
+import MoveList from '../components/DateMoves.jsx';
 import { ActionSheet } from '../components/Sheet.jsx';
 import { Chip } from '../components/Controls.jsx';
 import { IconBack, IconCopy, IconEdit, IconImage, IconPlus, IconTrash } from '../components/icons.jsx';
@@ -45,6 +48,7 @@ export default function BuyerSchedule({ data, buyerName, focusEta, focusFruit, o
   // @미정은 바이어 미정 줄과 산지 미정 줄(다른 바이어 줄도)을 모아 보인다(2026-10-30 사용자 요청)
   const tbdView = isTbdBuyer(buyerName);
   const mine = useMemo(() => rowsForBuyer(data.rows, buyerName), [data, buyerName]);
+  const calc = useMemo(() => parseCalc(data.calc), [data.calc]); // 본전 가격 안내 자료(없으면 안내 없음)
   const inPeriod = useMemo(() => filterPeriod(mine, period, data.today), [mine, period, data.today]);
   // 과일 버튼: 지금 보이는 일정에 있는 과일만, 품목 탭 순서로
   const fruits = useMemo(() => fruitsInOrder(inPeriod, data.fruits), [inPeriod, data.fruits]);
@@ -95,6 +99,9 @@ export default function BuyerSchedule({ data, buyerName, focusEta, focusFruit, o
         <p className="period-note">이번 시즌({seasonLabel(data.today)}부터) 지난 일정이에요. 그 전 시즌은 시트에서 봐요.</p>
       )}
 
+      {/* 출고리스트 때문에 날짜가 바뀐 선적(홈 바둑판 칸의 노란 표시를 누르고 들어왔을 때 모두 보이게) */}
+      {period === 'future' && !tbdView && <MoveList ships={movedShipments(inPeriod, data.today)} />}
+
       <div className="table">
         <TableHead />
         {groups.map((g) => (
@@ -102,6 +109,7 @@ export default function BuyerSchedule({ data, buyerName, focusEta, focusFruit, o
             <h2 className="month">{g.label}</h2>
             {g.rows.map((r) => (
               <ScheduleRow key={r.id} row={r} currency={buyerCurrency(data, r.buyer, buyer)} today={data.today} showBuyer={tbdView}
+                guide={rowGuide(calc, data, r)}
                 onTap={() => navigate('/edit/' + encodeURIComponent(r.id))}
                 onLong={() => setMenuRow(r)} />
             ))}

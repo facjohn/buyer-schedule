@@ -790,3 +790,122 @@ describe('접속 코드 만들기 (규칙 3)', () => {
     expect(new Set(codes).size).toBe(50);
   });
 });
+
+describe('본전 자료 탭', () => {
+  const head = ['종류', '이름', '세부', '값1', '값2'];
+  const member = { members: [{ name: '김산지', code: CODE_1 }] };
+  it('탭이 없으면 calc는 null이고 목록은 그대로 나간다', () => {
+    const res = makeWorld(member).call({ code: CODE_1, action: 'list' });
+    expect(res.ok).toBe(true);
+    expect(res.calc).toBeNull();
+  });
+  it('있으면 줄 그대로 보내고, 빈 줄·머리글·뒤쪽 빈칸은 뺀다. 날짜는 글자로', () => {
+    const w = makeWorld(member, { '본전 자료': [head, ['설정', '달러 환율', '', 1400, ''], ['', '', '', '', ''], ['설정', '해상 운임 날짜', '', d('2026-01-02'), '']] });
+    expect(w.call({ code: CODE_1, action: 'list' }).calc).toEqual([
+      ['설정', '달러 환율', '', 1400], ['설정', '해상 운임 날짜', '', '2026-01-02']
+    ]);
+  });
+  it('접속 코드가 틀리면 자료도 나가지 않는다', () => {
+    const w = makeWorld(member, { '본전 자료': [head, ['설정', '달러 환율', '', 1400, '']] });
+    const res = w.call({ code: randomCode(), action: 'list' });
+    expect(res.ok).toBe(false);
+    expect(res.calc).toBeUndefined();
+  });
+  it('저장 응답의 새 목록에도 같이 온다(저장하고 나서 안내가 사라지지 않게)', () => {
+    const w = makeWorld({ ...member, buyers: [{ name: '바이어 A' }] }, { '본전 자료': [head, ['설정', '달러 환율', '', 1400, '']] });
+    const res = w.call({ code: CODE_1, action: 'save', withList: true, items: [{ key: 'k1k1k1k1', changes: { buyer: '바이어 A', specKo: '4kg' } }] });
+    expect(res.ok).toBe(true);
+    expect(res.list.calc).toEqual([['설정', '달러 환율', '', 1400]]);
+  });
+
+  // 원본 표를 비추는 탭: 값은 모두 지어낸 것
+  const base = [head, ['설정', '달러 환율', '', 1400], ['설정', '해상 운임 날짜', '', d('2026-01-02')], ['설정', '항공 운임 날짜', '', d('2026-01-02')],
+    ['설정', '딸기 항공 운임 날짜', '', d('2026-01-02')], ['해상', '가나라', '가항', 1000, 0, 500000, 700, 0, 300000], ['항공', '가나라', '가공항', 4000],
+    ['딸기 항공', '가나라', '가공항', 5000], ['딸기 항공', '하나라', '하공항', 9000], ['내륙', '산지가(작업장)', '별칭', 900000, 800000],
+    ['규격', '샤인머스캣', '4kg', '5 bunch', '', 100, '', 4, 5, 120, 100, '', '기본'], ['규격', '배', '12kg', '888(24)', 8000, 1, 1, 12, 13, 60, 54]];
+  const freight = [
+    ['기준 해상운임', '', '', '26.03.04', '', '', '', '기준 항공운임', '', '26.03.05', '', '', '', '', '', ''],
+    ['40FT', '도착항', '계', '운임', 'LSS', '해상기타', '', '일반(냉장)', '도착공항', '운임 계', '운임(kg)', 'FSC', '', '산지', '40FT', '20FT'],
+    ['가나라', '가항', 1, 2000, 10, 600000, '', '가나라', '가공항(AAA), Ga', ' ₩ 4,100 ', 1, 1, '', '산지가(작업장)', 910000, 810000],
+    ['', '나항', 1, 2100, 0, 600000, '', '', '나공항', 4200, 1, 1, '', '새산지', 700000, 600000],
+    ['다나라', '', 1, 2200, '', 600000, '', '다나라', '', ' ₩ -   ', '', '', '', '', '', ''],
+    ['', '', '', '', '', '', '', '*딸기 운임(26.03.06)', '', '', '', '', '', '', '', ''],
+    ['20FT', '도착항', '계', '운임', 'LSS', '해상기타', '', '딸기', '도착공항', '운임 계', '운임(kg)', 'FSC', '', '', '', ''],
+    ['가나라', '가항', 1, 900, 10, 400000, '', '가나라', '가공항', 5100, 1, 1, '', '', '', ''],
+    ['', '나항', 1, 0, 0, 400000, '', '하나라', '하공항', ' ₩ -   ', '', '', '', '', '', ''],
+    ['다나라', '', 1, 950, 0, 400000, '', '다나라', '', 5300, '', '', '', '', '', '']
+  ];
+  const specHead = ['품목', 'PRODUCT', 'SPEC', 'DETAIL', 'CTNS/P\n40ft', 'TP\n40ft', 'CTNS/P\n20ft', 'TP\n20ft', 'NW\n(kg)', 'GW\n(kg)', '부자재\n(기본값)', '박스\n(기본값)', '연동키\n(자동)', '옛 이름의 지금 스펙\n(자동)'];
+  const filler = Array.from({ length: 30 }, (_, i) => ['귤', 'Mandarin', `${i + 1}kg`, 'M', 100, 20, 80, 9, i + 1, i + 2, '', '', `귤||${i + 1}kg|m`, '']);
+  const spec = [['스펙표'], specHead,
+    ['포도', 'SHINE MUSCAT', '4kg', '5 bunch', 128, 20, 112, 9, 4, 5.1, 150, '', '포도||4kg|5bunch', ''],
+    ['배', 'PEAR', '12kg', '5pcs * 4pack', 60, 20, 54, 9, 12, 13, 2000, 1300, '배||12kg|5pcs*4pack', ''],
+    ['배', 'PEAR GIFT', '5kg', '6 ~ 8s', 102, 18, 90, 9, 5, 6, 104, 2500, '배|gift|5kg|6-8s', ''],
+    ...filler, ['', '', '', ''],
+    ['배', 'PEAR', '12kg', '888(24)', 60, 20, 54, 9, 12, 13, 2000, 1300, '배||12kg|888(24)', '배||12kg|5pcs*4pack'],
+    ['포도', 'PERSIMMON', '10kg', 'L', 100, 18, 100, 9, 10, 11, '', '', '포도||10kg|l', '단감||10kg|l']];
+  const calcOf = (tabs) => makeWorld(member, tabs).call({ code: CODE_1, action: 'list' }).calc;
+  const pick = (lines, ...key) => lines.filter((l) => key.every((k, i) => l[i] === k));
+
+  it('운임을 비추는 탭이 있으면 그 값과 날짜로 바꾸고, 새 길은 더한다', () => {
+    const c = calcOf({ '본전 자료': base, '본전 운임': freight });
+    expect(pick(c, '해상', '가나라', '가항')).toEqual([['해상', '가나라', '가항', 2000, 10, 600000, 900, 10, 400000]]);
+    expect(pick(c, '해상', '가나라', '나항')).toEqual([['해상', '가나라', '나항', 2100, 0, 600000]]);
+    expect(pick(c, '해상', '다나라', '다나라')).toHaveLength(1);
+    expect(pick(c, '항공')).toEqual([['항공', '가나라', '가공항', 4100], ['항공', '가나라', '나공항', 4200]]);
+    // 딸기: 표에 값이 없는 나라는 '본전 자료'에 적은 값 그대로
+    expect(pick(c, '딸기 항공')).toEqual([['딸기 항공', '가나라', '가공항', 5100], ['딸기 항공', '하나라', '하공항', 9000], ['딸기 항공', '다나라', '다나라', 5300]]);
+    expect(pick(c, '내륙')).toEqual([['내륙', '산지가(작업장)', '별칭', 910000, 810000]]);
+    expect(pick(c, '설정').map((l) => l[3])).toEqual([1400, '2026-03-04', '2026-03-05', '2026-03-06']);
+  });
+  it('스펙표를 비추는 탭이 있으면 규격 줄을 바꾸고, 작업비와 기본 표시는 이어받는다', () => {
+    const c = pick(calcOf({ '본전 자료': base, '본전 스펙표': spec }), '규격');
+    expect(c).toHaveLength(34);
+    expect(pick(c, '규격', '샤인머스캣')).toEqual([['규격', '샤인머스캣', '4kg', '5 bunch', '', 150, '', 4, 5.1, 128, 112, '', '기본']]);
+    expect(pick(c, '규격', '배', '12kg', '5pcs * 4pack')[0][4]).toBe(8000); // 옛 이름 줄에만 있던 작업비
+    expect(pick(c, '규격', '배', '12kg', '888(24)')[0][12]).toBe('옛 이름');
+    expect(pick(c, '규격', '배', '5kg GIFT')[0].slice(9)).toEqual([102, 90, 18]);
+  });
+  it('칸을 옮기고 줄을 더해도 머리글로 찾는다', () => {
+    const moved = spec.map((r) => (r.length > 1 ? [r[11], ...r.slice(0, 11), ...r.slice(12)] : r)).concat([[1500, '배', 'PEAR', '6kg', '7 - 8s', 90, 20, 80, 9, 6, 7, 300, '배||6kg|7-8s', '']]);
+    const c = calcOf({ '본전 자료': base, '본전 스펙표': moved });
+    expect(pick(c, '규격', '배', '6kg')).toEqual([['규격', '배', '6kg', '7 - 8s', '', 300, 1500, 6, 7, 90, 80]]);
+  });
+  it('비추는 탭을 못 읽으면(연결 전, 머리글이 바뀜) 본전 자료의 값을 쓴다', () => {
+    const plain = calcOf({ '본전 자료': base });
+    expect(calcOf({ '본전 자료': base, '본전 스펙표': [['#REF!']], '본전 운임': [['#REF!']] })).toEqual(plain);
+    expect(calcOf({ '본전 자료': base, '본전 스펙표': spec.slice(0, 5) })).toEqual(plain);
+    expect(calcOf({ '본전 자료': base, '본전 스펙표': [spec[0], specHead.map((h) => (h === 'SPEC' ? '무게' : h)), ...spec.slice(2)] })).toEqual(plain);
+  });
+  it('본전 자료 탭을 없애면 비추는 탭이 있어도 바로 꺼진다', () => {
+    const w = makeWorld(member, { '본전 자료': base, '본전 스펙표': spec });
+    const list = () => w.call({ code: CODE_1, action: 'list' }).calc;
+    expect(list()).not.toBeNull();
+    w.removeTab('본전 자료');
+    expect(list()).toBeNull();
+  });
+});
+
+describe('날짜 바뀜 기록 (2026-12-26 사용자 요청)', () => {
+  const sheets = { members: [{ name: '시험', code: CODE_1 }], buyers: [{ name: '바이어 A' }],
+    schedule: [{ id: 'a1', buyer: '바이어 A', no: 1, fruit: '배', specKo: '15kg', eta: d('2099-01-12') }, { id: 'a2', buyer: '바이어 A', no: 2, fruit: '배', specKo: '15kg', eta: d('2099-01-12') }] };
+  const head = ['시각', '바이어', 'No.', '과일', '출고리스트 번호', '칸', '전', '후', '결과', '스케줄 id', 'John에게 알림'];
+  const line = (field, from, to, result, id) => ['', '', '', '', '', field, from, to, result, id, ''];
+  const moves = (tab) => makeWorld(sheets, tab ? { '날짜 변경 기록': tab } : {}).call({ code: CODE_1, action: 'list' }).rows.map((r) => r.moves);
+
+  it('줄과 칸마다 마지막 변경만, 스케줄을 실제로 바꾼 것만 보낸다', () => {
+    const got = moves([head,
+      line('ETA', '2099년 1월 5일', '2099년 1월 8일', '바꿈', 'a1'),
+      line('ETA', '2099년 1월 8일', d('2099-01-12'), '바꿈', 'a1'),
+      line('ETD', '2099년 1월 1일', '2099년 1월 2일', '바꿈', 'a1'),
+      line('상차일', '빈칸', '2099년 1월 2일', '바꿈', 'a1'),
+      line('ETA', '2099년 1월 12일', '2099년 1월 15일', '그대로 둠(일부러 정한 날짜)', 'a1'),
+      line('ETA', '2099년 1월 8일', '2099년 1월 12일', '이미 같음', 'a2')]);
+    expect(got).toEqual([{ eta: { from: '2099-01-08', to: '2099-01-12', seq: 2 }, loadDate: { from: '', to: '2099-01-02', seq: 4 } }, undefined]);
+  });
+  it('탭이 없거나 머리글이 다르면 표시만 없고 목록은 나간다', () => {
+    expect(moves(null)).toEqual([undefined, undefined]);
+    expect(moves([head])).toEqual([undefined, undefined]);
+    expect(moves([['다른', '표'], ['a1', '바꿈']])).toEqual([undefined, undefined]);
+  });
+});

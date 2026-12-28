@@ -81,8 +81,8 @@ function kstParts(d) {
   };
 }
 
-/** apps-script/*.js 를 불러온 시험장. sheets: { 탭키: [객체...] } */
-export function makeWorld(sheets = {}) {
+/** apps-script/*.js 를 불러온 시험장. sheets: { 탭키: [객체...] }, tabs: { 탭이름: [[칸...]...] }(있어도 되고 없어도 되는 탭) */
+export function makeWorld(sheets = {}, tabs = {}) {
   const props = new Map();
   const cacheMap = new Map();
   const book = { sheets: {} };
@@ -135,10 +135,13 @@ export function makeWorld(sheets = {}) {
     book.sheets[ctx.TAB[key]] = new MockSheet(ctx.TAB[key], [header, ...rows]);
   }
 
+  for (const [name, data] of Object.entries(tabs)) book.sheets[name] = new MockSheet(name, data);
+
   return {
     ctx,
     cacheMap, // 캐시를 비워 시간이 지난 것처럼 확인할 때
     sheet: (key) => book.sheets[ctx.TAB[key]],
+    removeTab: (name) => { delete book.sheets[name]; },
     /** 탭을 객체 배열로 다시 읽는다(시트 행 번호 _row 포함). */
     read: (key) => {
       const sh = book.sheets[ctx.TAB[key]];

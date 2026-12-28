@@ -7,10 +7,11 @@
 // 달력으로 보기: src/components/LoadCalendar.jsx
 import { useEffect, useMemo, useState } from 'react';
 import { useRemembered } from '../lib/uiMemory.js';
-import { fmtKo, fmtKoDateTime, fmtKoYear } from '../lib/dates.js';
+import { fmtKo, fmtKoDateTime, fmtKoShort, fmtKoYear } from '../lib/dates.js';
 import { buyerCards, loadingDays, seasonLabel } from '../lib/schedule.js';
 import { navigate, buyerPath } from '../router.js';
 import { Chip, Segmented } from '../components/Controls.jsx';
+import { TileMove } from '../components/DateMoves.jsx';
 import TbdChip from '../components/TbdChip.jsx';
 import LoadRow from '../components/LoadRow.jsx';
 import LoadCalendar from '../components/LoadCalendar.jsx';
@@ -82,13 +83,15 @@ function BuyerTiles({ data }) {
               </button>
             );
           }
+          // 날짜 바뀜 표시가 있는 칸은 아래를 한 줄로 줄여 자리를 낸다. 표시가 길면(두 줄, 미정 알림과 함께) 과일도 뺀다
+          const crowded = c.move && (c.move.lines.length > 1 || c.tbdOrigin > 0);
           const next = (
             <div className="tile-next">
               {c.next ? (
                 <>
-                  <div className="tile-label">다음 상차</div>
+                  <div className="tile-label">{c.move ? '상차' : '다음 상차'}</div>
                   <div className="tile-date">{c.next.loadDate ? fmtKo(c.next.loadDate) : '미정'}</div>
-                  <div className="tile-what">{[c.next.fruits, c.next.ship].filter(Boolean).join(' · ')}</div>
+                  {!crowded && <div className="tile-what">{[c.next.fruits, c.next.ship].filter(Boolean).join(' · ')}</div>}
                 </>
               ) : (
                 <div className="tile-label">{c.allLoaded ? '상차 다 끝남' : '앞으로 일정 없음'}</div>
@@ -96,7 +99,7 @@ function BuyerTiles({ data }) {
             </div>
           );
           return (
-            <button key={c.buyer.name} type="button" className="tile" style={{ '--i': i }}
+            <button key={c.buyer.name} type="button" className={'tile' + (c.move ? ' has-move' : '') + (c.move && c.tbdOrigin > 0 ? ' tight' : '')} style={{ '--i': i }}
               onClick={() => navigate(buyerPath(c.buyer.name))}>
               <div className="tile-top">
                 <div className="tile-name">{c.buyer.name}</div>
@@ -105,7 +108,7 @@ function BuyerTiles({ data }) {
                   <span>예정</span>
                 </span>
               </div>
-              {c.buyer.country && !(c.tbdBuyer > 0 || c.tbdOrigin > 0) && <div className="tile-country">{c.buyer.country}</div>}
+              {c.buyer.country && !c.move && !(c.tbdBuyer > 0 || c.tbdOrigin > 0) && <div className="tile-country">{c.buyer.country}</div>}
               {/* 미정 알림: 빨간 꼬리표(깜빡이는 테두리)로 칸 안에 "산지 미정 1건"(2026-10-30 사용자 요청) */}
               {(c.tbdBuyer > 0 || c.tbdOrigin > 0) && (
                 <div className="tile-alerts">
@@ -113,6 +116,8 @@ function BuyerTiles({ data }) {
                   {c.tbdOrigin > 0 && <TbdChip>산지 미정 {c.tbdOrigin}건</TbdChip>}
                 </div>
               )}
+              {/* 칸 가운데 빈 곳: 날짜가 바뀐 선적(2026-12-26 사용자 요청: 노란 바탕 까만 글자) */}
+              {c.move && <TileMove move={c.move} />}
               {next}
             </button>
           );
@@ -143,9 +148,10 @@ function LoadingList({ data }) {
         <section key={d.key}>
           <h2 className="lday">
             {d.date ? fmtKoYear(d.date, data.today) : '상차일 미정'}
+            {d.eta && <span className="nb">(ETA {fmtKoShort(d.eta)})</span>}
             {d.isToday && <span className="lday-tag today">오늘</span>}
           </h2>
-          {d.rows.map((r) => <LoadRow key={r.id} r={r} />)}
+          {d.rows.map((r) => <LoadRow key={r.id} r={r} eta={d.eta ? '' : r.eta} />)}
         </section>
       ))}
     </div>

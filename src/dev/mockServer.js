@@ -1,6 +1,8 @@
 // 개발용 가짜 창구 (npm run dev:mock). apps-script/*.js 를 브라우저에서 그대로 돌리고, 시트는 메모리에 둔다.
 // 새로고침하면 처음 예시 데이터로 돌아간다. 배포판에는 들어가지 않는다(api.js가 VITE_MOCK일 때만 불러옴).
 
+import { MOCK_CALC } from './mockCalc.js';
+
 const sources = import.meta.glob('../../apps-script/*.js', { query: '?raw', import: 'default', eager: true });
 
 class MockRange {
@@ -119,6 +121,16 @@ gas.appendRows_(gas.readTable_('fruits'), gas.DEFAULT_FRUITS.map((f, i) => ({
 gas.seedSample();
 // 실제 시트처럼 바이어 미정('@미정') 바이어를 둔다(사용자가 바이어 탭에 만든 줄. 없으면 창구가 바이어 미정 저장을 거절한다)
 gas.appendRows_(gas.readTable_('buyers'), [{ name: '@미정', exporter: 'Hyun Nong Fresh', currency: 'USD' }]);
+
+// 본전 자료 탭(시트에서는 있어도 되고 없어도 되는 탭). 값은 모두 지어낸 예시
+sheets['본전 자료'] = new MockSheet('본전 자료', MOCK_CALC[0]);
+MOCK_CALC.slice(1).forEach((line, i) => line.forEach((v, j) => sheets['본전 자료'].set(i + 2, j + 1, v)));
+
+// 날짜 변경 기록 탭: 앞으로의 줄 하나가 사흘 늦어진 예시(홈 바둑판 칸의 노란 표시)
+sheets['날짜 변경 기록'] = new MockSheet('날짜 변경 기록', ['시각', '바이어', 'No.', '과일', '출고리스트 번호', '칸', '전', '후', '결과', '스케줄 id']);
+const koDay = (t) => { const p = kst(new Date(t)); return `${p.yyyy}년 ${Number(p.MM)}월 ${Number(p.dd)}일`; };
+const moved = gas.readTable_('schedule').rows.find((r) => r.eta instanceof Date && r.eta > Date.now() + 5 * 864e5);
+if (moved) ['', moved.buyer, moved.no, moved.fruit, '', 'ETA', koDay(moved.eta.getTime() - 3 * 864e5), koDay(moved.eta), '바꿈', moved.id].forEach((v, j) => sheets['날짜 변경 기록'].set(2, j + 1, v));
 
 /** 예시 팀원 코드: [{ name, code }] (코드 넣는 화면에서 개발용 버튼으로 보여 준다) */
 export const mockMembers = gas.readTable_('members').rows.map((r) => ({

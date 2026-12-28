@@ -120,7 +120,7 @@ h1, h2, p { margin: 0; }
 .loadlist.past .lrow:active { background: var(--past-press); }
 .loadlist.past .chip.on { border-color: var(--past-accent); background: var(--past-accent); color: #fff; }
 .lday {
-  display: flex; align-items: center; gap: 6px; padding: 14px 16px 4px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 14px 16px 4px;
   font-size: 14px; line-height: 20px; font-weight: 700; color: var(--brand);
 }
 .lday-tag { padding: 0 6px; border-radius: 6px; font-size: 11.5px; line-height: 20px; font-weight: 700; }
@@ -136,6 +136,7 @@ h1, h2, p { margin: 0; }
 }
 .lrow-no { font-size: 13px; line-height: 22px; font-weight: 700; color: var(--text-2); white-space: nowrap; }
 .lrow-fruit { font-size: 15px; line-height: 22px; font-weight: 700; }
+.lrow-eta { font-size: 13.5px; line-height: 22px; font-weight: 700; color: var(--brand); white-space: nowrap; }
 .lrow-spec { font-size: 13.5px; line-height: 22px; color: var(--text-3); overflow-wrap: anywhere; }
 
 .section-title {
@@ -177,6 +178,20 @@ h1, h2, p { margin: 0; }
 .tile-date { font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-what { font-size: 12.5px; line-height: 17px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tiles-empty { grid-column: 1 / -1; }
+/* 날짜 바뀜 표시(2026-12-26 사용자 요청: 바둑판 칸 가운데 빈 곳에 노란 바탕 까만 글자).
+   칸은 정사각형 그대로라 자리가 정해져 있다: 아래 '다음 상차'를 한 줄로 줄이고, 글자 크기는 가장 긴 날짜('11월 28일→12월 11일')가 들어가게 잡았다 */
+.tile-move, .move-list { background: #FFE100; color: #000; font-weight: 700; }
+.tile-move { flex: none; margin: 1px -4px; padding: 3px 5px; border-radius: 8px; font-size: 12px; line-height: 14px; }
+.tile-move-title { font-weight: 600; }
+.tile-move-dates:nth-child(2):last-child { font-size: 12.5px; line-height: 17px; } /* 한 가지만 바뀌었을 때는 날짜를 크게 */
+.nb { white-space: nowrap; }
+.tile.has-move .tile-next { flex-shrink: 1; min-height: 0; overflow: hidden; display: block; }
+.tile.has-move .tile-label { display: inline; margin-right: 4px; }
+.tile.has-move .tile-date { display: inline; font-size: 14px; }
+.tile.has-move.tight .tile-alerts { margin: 1px 0 0; }
+.tile.has-move.tight .tile-move { padding-top: 2px; padding-bottom: 2px; }
+.tile.has-move.tight .tile-move-dates { line-height: 15px; }
+.move-list { margin: 0 16px 10px; padding: 8px 10px; border-radius: 10px; font-size: 13.5px; line-height: 21px; font-weight: 400; overflow-wrap: anywhere; }
 .tile.tile-add {
   align-items: center; justify-content: center; gap: 6px; background: transparent; color: var(--brand);
   box-shadow: inset 0 0 0 2px var(--input-border); font-size: 15px; line-height: 20px; font-weight: 700;
@@ -310,6 +325,15 @@ h1, h2, p { margin: 0; }
   padding: 0 6px; border-radius: 6px; background: var(--tbc-bg); color: var(--tbc);
   font-size: 11.5px; line-height: 20px; font-weight: 700; white-space: nowrap;
 }
+/* 본전 가격 안내: 까만 바탕 흰 글자(2026-12-26 사용자 요청) */
+.guide { grid-column: 1 / -1; padding: 7px 10px; border-radius: 8px; background: #000; color: #fff; font-variant-numeric: tabular-nums; }
+.guide-main { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 10px; }
+.guide-title { font-size: 13px; line-height: 20px; font-weight: 600; }
+.guide-place { font-size: 13px; line-height: 21px; }
+.guide-value { margin-left: auto; font-size: 16px; line-height: 21px; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.guide-small { font-size: 11.5px; line-height: 16px; color: #C9D1CD; overflow-wrap: anywhere; }
+.spec-more { align-self: flex-start; }
+
 .srow-head {
   padding: 6px 16px; background: var(--head-bg); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
   font-size: 12px; line-height: 17px; font-weight: 600; color: var(--text-2); row-gap: 0;
@@ -515,6 +539,9 @@ h1, h2, p { margin: 0; }
 /* ── 여러 폰 크기(2026-10-30 사용자 요청: 갤럭시 폴드·폴더블 아이폰·일반 갤럭시·일반 아이폰 모두 잘 보이게) ──
    - 아주 좁은 화면(폴드 바깥 화면 등 360px 미만): 여백·글자를 조금 줄여 가로 스크롤 없이
    - 펼친 폴더블·태블릿(600px 이상): 화면을 760px까지 넓히고 바둑판은 3~4칸, 가격 칸도 넓게 */
+@media (max-width: 374px) {
+  .tile-move { font-size: 11.5px; line-height: 13px; }
+}
 @media (max-width: 359px) {
   .home-head { padding: 16px 12px 10px; }
   .home-head .title { font-size: 22px; }
@@ -537,7 +564,10 @@ h1, h2, p { margin: 0; }
   .tile-what { font-size: 12px; line-height: 16px; }
   .tile-alerts .tbd-chip { font-size: 11px; line-height: 20px; padding: 0 6px 0 5px; }
   .tile-name { font-size: 16px; line-height: 21px; }
-  .tile-date { font-size: 14px; }
+  .tile-date, .tile.has-move .tile-date { font-size: 13.5px; }
+  .tile-move { font-size: 11px; line-height: 13px; padding: 2px 5px; }
+  .tile-move-dates:nth-child(2):last-child { font-size: 11.5px; line-height: 15px; }
+  .move-list { margin: 0 12px 8px; font-size: 13px; }
   .srow { grid-template-columns: 34px minmax(0, 1fr) 64px 74px; column-gap: 6px; padding-left: 12px; padding-right: 12px; }
   .srow-dates { grid-template-columns: 34px minmax(0, 1fr); column-gap: 6px; }
   .filters { padding: 10px 12px 8px; }
@@ -545,6 +575,9 @@ h1, h2, p { margin: 0; }
   .form { padding: 8px 12px 24px; }
   .row-2.buyer-no { grid-template-columns: minmax(0, 1fr) 128px; }
   .bottom-bar { padding: 10px 12px calc(14px + var(--safe-bottom)); }
+}
+@media (min-width: 390px) {
+  .tile-move-dates:nth-child(2):last-child { font-size: 14px; line-height: 19px; }
 }
 @media (min-width: 600px) {
   .screen, .bottom-bar, .sheet { max-width: 760px; }

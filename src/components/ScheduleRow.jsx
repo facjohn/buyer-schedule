@@ -9,6 +9,7 @@ import { IconLock } from './icons.jsx';
 import { fruitToneClass } from '../lib/fruitTone.js';
 import { isTbdBuyer, isTbdOrigin, isTbdRow } from '../lib/undecided.js';
 import TbdChip from './TbdChip.jsx';
+import PriceGuide, { guideLabel } from './PriceGuide.jsx';
 
 /** 여러 가격('17.3/17.8/18.2')은 좁은 칸에서 '/' 뒤에서 줄이 바뀌게 */
 function breakAtSlash(s) {
@@ -27,8 +28,9 @@ export function TableHead() {
   );
 }
 
-/** showBuyer: @미정 화면처럼 여러 바이어 줄이 섞일 때 줄마다 바이어 이름표(바이어 미정은 빨간 꼬리표) */
-export default function ScheduleRow({ row, currency, today, showBuyer, onTap, onLong }) {
+/** guide: 산지가·바이어가 가운데 하나만 있는 줄의 본전 안내(lib/breakeven.js rowGuide). 상차가 끝난 줄에는 안 보인다.
+ *  showBuyer: @미정 화면처럼 여러 바이어 줄이 섞일 때 줄마다 바이어 이름표(바이어 미정은 빨간 꼬리표) */
+export default function ScheduleRow({ row, currency, today, showBuyer, guide, onTap, onLong }) {
   // 저장 중인 줄은 저장이 끝날 때까지 누를 수 없다(아직 시트에 없는 줄을 고치지 않게)
   const noop = () => {};
   const press = useLongPress(row.pending ? noop : onLong, row.pending ? noop : onTap);
@@ -39,7 +41,7 @@ export default function ScheduleRow({ row, currency, today, showBuyer, onTap, on
   const work = fmtWon(row.workCost);
   return (
     <div className={'srow' + (loaded ? ' loaded' : '') + (tbd ? ' tbd' : '') + (row.pending ? ' pending' : '')} role="button" tabIndex={0}
-      aria-label={`No. ${row.no || ''} ${row.fruit} ${row.specKo} 상차 ${fmtKo(row.loadDate) || '없음'}${loaded ? '(상차 끝남)' : ''} ETA ${fmtKo(row.eta) || '미정'}`} {...press}>
+      aria-label={`No. ${row.no || ''} ${row.fruit} ${row.specKo} 상차 ${fmtKo(row.loadDate) || '없음'}${loaded ? '(상차 끝남)' : ''} ETA ${fmtKo(row.eta) || '미정'}${guide && !loaded ? ' ' + guideLabel(guide) : ''}`} {...press}>
       <div className={'srow-no num' + (shortNo(row.no).length > 3 ? ' long' : '')} title={String(row.no ?? '')}>
         {shortNo(row.no)}
       </div>
@@ -72,6 +74,7 @@ export default function ScheduleRow({ row, currency, today, showBuyer, onTap, on
         {breakAtSlash(cost) || <span className="empty">—</span>}
         {work && <div className="work">작업 {breakAtSlash(work)}</div>}
       </div>
+      {guide && !loaded && <PriceGuide guide={guide} />}
     </div>
   );
 }

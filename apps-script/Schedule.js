@@ -31,13 +31,16 @@ function list_(member) {
   var buyerMap = indexBy_(buyers, 'name');
   var specMap = specMap_(specs);
   var cutoff = monthsAgoIso_(LIST_MONTHS_BACK);
+  var moves = readMoves_();
 
   var rows = [];
   t.rows.forEach(function (r) {
     if (toBool_(r.deleted)) return;
     var eta = toIsoDate_(r.eta);
     if (eta && eta < cutoff) return;
-    rows.push(rowOut_(r, buyerMap, specMap));
+    var row = rowOut_(r, buyerMap, specMap);
+    if (moves[row.id]) row.moves = moves[row.id];
+    rows.push(row);
   });
 
   return {
@@ -52,6 +55,7 @@ function list_(member) {
     noMax: legacyOut_(numbering_(t.rows), maxOf_), // 숫자 번호: '바이어|해' → 지금 쓰는 가장 큰 번호(옛 앱용)
     noFree: legacyOut_(numbering_(t.rows), nextFree_), // 숫자 번호: '바이어|해' → 다음 번호(가운데 빈 번호부터)
     noNext: peekNext_(numbering_(t.rows)), // 인보이스 번호: 바이어 → 다음 번호(예: KINGO-26-02)
+    calc: readCalc_(),
     sheetUrl: SpreadsheetApp.getActive().getUrl()
   };
 }
