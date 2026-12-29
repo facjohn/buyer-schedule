@@ -56,7 +56,9 @@ export function parseCalc(lines) {
   const real = num(c.set['달러 환율']);
   // 환율을 못 읽었거나(#N/A) 이상한 값이면 계산하지 않는다
   if (!(real > 1000 && real < 2000)) return null;
-  c.fx = Math.round(real - (num(c.set['바이어가 환율 낮추는 폭']) || 0));
+  const cut = num(c.set['바이어가 환율 낮추는 폭']) || 0;
+  c.fx = Math.round(real - cut);
+  c.priceFx = Math.round(real - (num(c.set['최소 바이어가 환율 낮추는 폭']) ?? cut));
   c.freightFx = Math.round(real + (num(c.set['운임 환율 높이는 폭']) || 0));
   c.keep = num(c.set['한도에 남길 돈']);
   c.sgd = num(c.set['싱가포르 달러 환율']);
@@ -365,7 +367,7 @@ export function breakeven(calc, data, row, want) {
         const kg = fruit === '딸기' ? s.nw : 1; // 딸기 산지가는 kg당
         if (!(kg > 0)) return null;
         const value = want === 'price'
-          ? (l.v * kg + w + c.other) / calc.fx * cur
+          ? (l.v * kg + w + c.other) / calc.priceFx * cur
           : (l.v / cur * calc.fx - w - c.other - c.share) / kg;
         const lack = missing(s);
         if (fruit === '배' && !work && !s.work) lack.push('작업비');

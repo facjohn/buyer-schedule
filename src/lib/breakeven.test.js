@@ -95,6 +95,13 @@ describe('본전 계산', () => {
     expect(nums(run({ fruit: '단감', specKo: '10kg', origin: '나주', price: 27 }, 'cost')))
       .toEqual([[Math.floor(27 * 1400 - 3000000 / 1800 - 100000 / 1800)]]);
   });
+  it('최소 바이어가만 환율을 다르게 낮출 수 있다', () => {
+    const go = (cut, patch, want) => nums(breakeven(parseCalc([...MOCK_CALC, ['설정', '최소 바이어가 환율 낮추는 폭', '', cut]]),
+      { rows: [], buyers, today: '2026-01-10' }, { ...base, ...patch }, want));
+    expect(go(5, { cost: 20000 }, 'price')).toEqual([[14.92]]);
+    expect(go('', { cost: 20000 }, 'price')).toEqual([[15.13]]);
+    expect(go(5, { price: 20 }, 'cost')).toEqual([[26780]]);
+  });
 });
 
 describe('짝을 정할 수 없으면 숫자를 내지 않는다', () => {
