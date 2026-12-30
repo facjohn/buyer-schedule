@@ -449,6 +449,21 @@ describe('스케줄 고르기·묶기', () => {
     expect(cards[2]).toMatchObject({ next: null, allLoaded: true, count: 1 });
     expect(cards[3]).toMatchObject({ next: null, allLoaded: false, count: 0 });
   });
+  it('상차가 다 끝난 바이어는 다가오는 ETA 순, 일정 없는 바이어는 마지막 ETA가 최근인 순(2026-12-31 사용자 요청)', () => {
+    const r = [
+      { id: 'a', buyer: '바이어1', no: 1, noYear: 2026, eta: '2027-01-04', loadDate: '2026-12-22' },
+      { id: 'b', buyer: '바이어2', no: 1, noYear: 2026, eta: '2026-12-31', loadDate: '2026-12-29' },
+      { id: 'b0', buyer: '바이어2', no: 2, noYear: 2026, eta: '2026-12-01', loadDate: '2026-11-29' },
+      { id: 'c', buyer: '미정ETA', no: 1, noYear: 2026, eta: '', loadDate: '2026-12-29' },
+      { id: 'd', buyer: '옛날', no: 1, noYear: 2026, eta: '2026-10-28', loadDate: '2026-10-26' },
+      { id: 'e', buyer: '최근', no: 1, noYear: 2026, eta: '2026-12-20', loadDate: '2026-12-17' },
+      { id: 'f', buyer: '실을것', no: 1, noYear: 2026, eta: '2027-02-10', loadDate: '2027-01-30' }
+    ];
+    const buyers = ['없음', '옛날', '최근', '미정ETA', '바이어1', '바이어2', '실을것'].map((name) => ({ name }));
+    const order = (day) => buyerCards({ today: day, rows: r, buyers }).map((c) => c.buyer.name);
+    expect(order('2026-12-31')).toEqual(['실을것', '바이어2', '바이어1', '미정ETA', '최근', '옛날', '없음']);
+    expect(order('2027-01-01')).toEqual(['실을것', '바이어1', '미정ETA', '바이어2', '최근', '옛날', '없음']); // ETA가 지나면 일정 없는 쪽으로
+  });
   it('다음 상차 선적의 과일은 같은 컨테이너에서 상차일을 안 적은 줄까지 모은다', () => {
     const r = [
       { id: 'a1', buyer: 'A', no: 5, noYear: 2026, fruit: '신고배', ship: '40ft', eta: '2026-11-05', loadDate: '2026-10-22' },

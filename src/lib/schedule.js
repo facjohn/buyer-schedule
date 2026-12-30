@@ -1,6 +1,7 @@
 // 스케줄 줄을 고르고 묶고 세는 함수들. 화면은 이 함수들만 쓴다.
 import { addMonths, fmtKoYear, fmtMonthKo } from './dates.js';
 import { movedShipments, tileMove } from './dateMoves.js';
+import { nameSize } from './tileName.js';
 import { TBD_BUYER, isTbdBuyer, isTbdOrigin } from './undecided.js';
 
 /** 날짜('yyyy-MM-dd')가 속한 시즌(7월 1일~다음 해 6월 30일)의 시작 해. 2027-03-05 → 2026 (서버 seasonYear_와 같다) */
@@ -166,6 +167,7 @@ function isUpcoming(r, today) {
 /**
  * 홈 바이어 카드. 다음 상차일이 가까운 바이어가 위(2026-10-20 사용자 요청: 다음 ETA 말고 다음 상차 기준),
  * 그다음 상차일 미정만 남은 바이어, 상차가 다 끝난(배가 가는 중) 바이어, 앞으로 일정이 없는 바이어. 같으면 바이어 탭 순서.
+ * 상차가 다 끝난 바이어끼리는 다가오는 ETA가 가까운 순, 일정이 없는 바이어끼리는 마지막 ETA가 최근인 순(2026-12-31 사용자 요청).
  * 예정 수는 앞으로의 스케줄 줄 수(ETA가 오늘 이후이거나 미정, 같은 No.의 줄도 하나씩 셈. 2026-10-20 사용자 요청 "스케쥴 갯수만큼").
  * 바이어 스케줄 목록(앞으로)의 줄 수와 같다.
  * 바이어 탭에 없는데 스케줄에만 있는 이름도 카드로 보인다(시트에서 이름을 바꾼 경우 놓치지 않게).
@@ -174,11 +176,15 @@ function isUpcoming(r, today) {
 export function buyerCards(data) {
   const today = data.today;
   const byName = new Map();
+  const lastEta = new Map(); // 바이어 → 지난 ETA 가운데 가장 늦은 날
   for (const b of data.buyers || []) {
     if (!b.archived) byName.set(b.name, { buyer: b, rows: [] });
   }
   for (const r of data.rows || []) {
-    if (!isUpcoming(r, today)) continue;
+    if (!isUpcoming(r, today)) {
+      if (r.eta > (lastEta.get(r.buyer) || '')) lastEta.set(r.buyer, r.eta);
+      continue;
+    }
     if (!byName.has(r.buyer)) byName.set(r.buyer, { buyer: { name: r.buyer }, rows: [] });
     byName.get(r.buyer).rows.push(r);
     // 산지 미정 줄은 원래 바이어 칸에도, @미정 칸에도(사용자 선택 "둘 다 보이기")
@@ -207,12 +213,14 @@ export function buyerCards(data) {
         ship: first.ship || (nextRows.find((r) => r.ship) || {}).ship || ''
       } : null,
       allLoaded: rows.length > 0 && !first, // 앞으로의 선적이 있는데 모두 상차가 끝남
+      nextEta: rows.map((r) => r.eta).filter(Boolean).sort()[0] || '', // 다가오는 가장 이른 ETA
+      lastEta: lastEta.get(buyer.name) || '',
       count: rows.length, // 예정 수 = 앞으로의 스케줄 줄 수
       tbd: isTbdBuyer(buyer.name),
       // 칸 안 알림(2026-10-30 사용자 요청 "바둑판 안에 산지미정 1건 알람처럼"): 앞으로의 줄 중 미정 수
       tbdOrigin,
-      // 칸 가운데 날짜 바뀜 표시(2026-12-26 사용자 요청). 산지 미정 알림이 있으면 자리가 좁다
-      move: tileMove(movedShipments(rows, today), { tight: tbdOrigin > 0 }),
+      // 칸 가운데 날짜 바뀜 표시(2026-12-26 사용자 요청). 산지 미정 알림이 있거나 이름이 길면 자리가 좁다
+      move: tileMove(movedShipments(rows, today), { tight: tbdOrigin > 0 || !!nameSize(buyer.name, buyer.country) }),
       tbdBuyer: rows.filter((r) => isTbdBuyer(r.buyer)).length
     };
   });
@@ -221,6 +229,8 @@ export function buyerCards(data) {
   return cards.sort((a, b) => {
     if (rank(a) !== rank(b)) return rank(a) - rank(b);
     if (rank(a) === 0 && a.next.loadDate !== b.next.loadDate) return cmp(a.next.loadDate, b.next.loadDate);
+    if (rank(a) === 2 && a.nextEta !== b.nextEta) return !a.nextEta ? 1 : !b.nextEta ? -1 : cmp(a.nextEta, b.nextEta); // ETA 미정은 뒤
+    if (rank(a) === 3 && a.lastEta !== b.lastEta) return cmp(b.lastEta, a.lastEta); // 한 번도 없으면 맨 뒤
     return a.order - b.order;
   });
 }

@@ -3,8 +3,9 @@
 // 나머지(나라 영어, 가격 단위, 가격 조건, 순서, 숨김)는 시트에 그대로 남고 앱은 건드리지 않는다.
 import { useEffect, useRef, useState } from 'react';
 import { back, backTo, buyerPath, replace, setLeaveGuard } from '../router.js';
-import { Field, Segmented, SelectField, TextField } from '../components/Controls.jsx';
+import { CountryField, Field, Segmented, SelectField, TextField } from '../components/Controls.jsx';
 import { IconAlert, IconClose } from '../components/icons.jsx';
+import { countryChoices } from '../lib/flags.js';
 
 const CURRENCIES = ['USD', 'SGD', 'HKD', 'TWD', 'MYR', 'THB', 'VND', 'IDR', 'PHP', 'CAD', 'AUD', 'NZD', 'EUR', 'GBP', 'JPY', 'CNY', 'KRW'];
 // 회사는 Hyun Nong Fresh 하나(Royal은 2026-10-19 사용자 요청으로 지움). 고를 회사가 하나뿐이면 회사 칸을 숨긴다.
@@ -95,7 +96,7 @@ export default function BuyerForm({ data, buyerName, onSave }) {
 
   const currencies = uniq([form.currency, ...data.buyers.map((b) => b.currency), ...CURRENCIES]);
   const exporters = uniq([...EXPORTERS, ...data.buyers.map((b) => b.exporter), form.exporter]);
-  const countries = uniq(data.buyers.map((b) => b.country));
+  const countries = countryChoices(data.buyers);
 
   return (
     <div className="screen editor with-bottom">
@@ -122,10 +123,7 @@ export default function BuyerForm({ data, buyerName, onSave }) {
         {!form.nameEn.trim() && <p className="hint">비우면 JPG 제목이 "Shipping Schedule"로 나가요.</p>}
 
         <Field label="나라">
-          <TextField value={form.country} onChange={(v) => set({ country: v })} placeholder="예: 대만" label="나라" list="country-list" />
-          <datalist id="country-list">
-            {countries.map((c) => <option key={c} value={c} />)}
-          </datalist>
+          <CountryField value={form.country} onChange={(v) => set({ country: v })} choices={countries} label="나라" />
         </Field>
 
         <Field label="통화" hint="바이어가">

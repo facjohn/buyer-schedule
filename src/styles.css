@@ -38,6 +38,7 @@
   --fruit-persimmon: #B23F00;
   --fruit-berry: #B91C1C;
   --fruit-kiwi: #3F6B0F;
+  --ask: #C2410C; /* 오더 끊김(2026-12-30): 노랑(날짜 바뀜)·빨강(미정)과 다른 주황 */
   --danger: #B42318;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   font-family: 'IBM Plex Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
@@ -372,6 +373,9 @@ h1, h2, p { margin: 0; }
   font-size: 16px; -webkit-appearance: none; appearance: none; outline: none; text-overflow: ellipsis;
 }
 .select-input svg { position: absolute; right: 12px; pointer-events: none; }
+.country-type { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.country-type .input { flex: 1; min-width: 0; }
+.country-flag { font-size: 26px; line-height: 1; }
 
 .date-input { position: relative; display: flex; align-items: center; padding: 0; color: var(--muted); }
 .date-hit {
@@ -536,11 +540,53 @@ h1, h2, p { margin: 0; }
 .note.center { text-align: center; margin-top: -4px; }
 .warn-item { display: block; font-weight: 400; }
 
+/* ── 바둑판 빈 공간(2026-12-30 사용자 요청): 국기·이름·(나라), 가운데 알림, 이번 주·다음 주 상차 두 칸, 오더 끊김 띠.
+   칸은 정사각형 그대로라 세로 자리가 정해져 있다(폭 360px 폰에서 안쪽 130px). 글자를 늘릴 때는 320·360px에서 넘치지 않는지 확인한다 ── */
+.tile-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px 0; }
+.tile-filters .chip { font-variant-numeric: tabular-nums; }
+.tile-help { margin: 8px 20px 10px; font-size: 12.5px; line-height: 17px; color: var(--text-2); word-break: keep-all; }
+.otile { gap: 0; padding: 12px; }
+.otile .tile-name { font-size: 16px; line-height: 20px; word-break: keep-all; }
+.otile .tile-name.long { font-size: 14px; line-height: 17px; -webkit-line-clamp: 3; word-break: normal; }
+.otile .tile-name.xlong { font-size: 12.5px; line-height: 15px; -webkit-line-clamp: 3; word-break: normal; }
+.tile-in { font-size: 13px; font-weight: 500; letter-spacing: -0.4px; color: var(--text-2); white-space: nowrap; }
+.otile .tile-count .num { font-size: 20px; line-height: 22px; }
+.tile-mid { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; margin: 0 -4px; }
+.otile .tile-move { margin: 0; font-size: 13px; line-height: 16px; }
+.otile .tile-move-dates:nth-child(2):last-child { font-size: 14px; line-height: 18px; }
+.otile.packed .tile-move { font-size: 12px; line-height: 14px; }
+.otile.packed .tile-alerts .tbd-chip { line-height: 19px; }
+.otile .tile-alerts { margin: 0 4px; }
+.tile-blank { padding: 3px 5px; border-radius: 8px; background: var(--tbc-bg); color: var(--cost); font-size: 13px; line-height: 17px; font-weight: 600; }
+.tile-usual { padding: 0 4px; font-size: 12.5px; line-height: 17px; color: var(--text-2); white-space: nowrap; overflow: hidden; }
+.tile-fruits { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.weeks { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 -2px; }
+.wk { display: flex; align-items: center; justify-content: space-between; min-width: 0; height: 32px; padding: 0 8px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px #C9D0CB; color: var(--text-2); }
+.wk-label { font-size: 12px; font-weight: 600; letter-spacing: -0.4px; white-space: nowrap; }
+.wk-num { font-size: 18px; font-weight: 700; }
+.wk.on { background: var(--brand); color: #fff; box-shadow: none; }
+.otile.packed .wk { height: 24px; }
+.otile.packed .wk-num { font-size: 15px; }
+@media (max-width: 389px) { .otile.packed.is-ask .wk { height: 18px; } .otile.packed.is-ask .tile-state { margin-top: 3px; } }
+.tile-state { flex: none; margin-top: 4px; font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 오더 끊김: 맨 아래 주황 띠만(테두리는 2026-12-31 사용자 요청으로 지움) */
+.otile.is-ask .tile-state { margin: 6px -12px -12px; padding: 2px 14px 4px; background: var(--ask); color: #fff; font-size: 11.5px; line-height: 15px; font-weight: 600; }
+.otile.is-rest { background: transparent; }
+.otile.is-rest .tile-name, .otile.is-rest .tile-in { color: var(--text-2); }
+
 /* ── 여러 폰 크기(2026-10-30 사용자 요청: 갤럭시 폴드·폴더블 아이폰·일반 갤럭시·일반 아이폰 모두 잘 보이게) ──
    - 아주 좁은 화면(폴드 바깥 화면 등 360px 미만): 여백·글자를 조금 줄여 가로 스크롤 없이
    - 펼친 폴더블·태블릿(600px 이상): 화면을 760px까지 넓히고 바둑판은 3~4칸, 가격 칸도 넓게 */
+@media (max-width: 389px) {
+  .otile.tight .tile-move { padding-top: 1px; padding-bottom: 1px; }
+  .otile.tight .tile-move { font-size: 12px; line-height: 14px; }
+}
 @media (max-width: 374px) {
   .tile-move { font-size: 11.5px; line-height: 13px; }
+  .otile .tile-name { font-size: 15px; line-height: 19px; }
+  .otile .tile-name.long { font-size: 13px; line-height: 16px; }
+  .otile .tile-name.xlong { font-size: 11.5px; line-height: 14px; }
+  .otile.tight .tile-move, .otile.packed .tile-move { padding-top: 1px; padding-bottom: 1px; }
 }
 @media (max-width: 359px) {
   .home-head { padding: 16px 12px 10px; }
@@ -558,8 +604,23 @@ h1, h2, p { margin: 0; }
   .cal-hol { line-height: 11px; letter-spacing: -0.6px; }
   .cal-badge { min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; font-size: 12px; }
   .tiles-wrap { padding: 0 12px 20px; }
+  .tile-filters { padding: 10px 12px 0; gap: 6px; }
+  .tile-filters .chip { padding: 0 11px; font-size: 13.5px; }
+  .tile-help { margin-left: 12px; margin-right: 12px; }
   .tiles { --gap: 10px; }
   .tile { padding: 11px; border-radius: 16px; }
+  .otile { padding: 9px 10px; }
+  .otile.is-ask .tile-state { margin: 5px -10px -9px; padding: 1px 12px 3px; font-size: 11px; }
+  .otile .tile-name { font-size: 14.5px; line-height: 18px; }
+  .otile .tile-name.long { font-size: 12.5px; line-height: 15px; }
+  .otile .tile-name.xlong { font-size: 11px; line-height: 13px; }
+  .tile-in { font-size: 12px; }
+  .wk { height: 26px; padding: 0 6px; }
+  .wk-label { font-size: 11.5px; }
+  .wk-num { font-size: 15px; }
+  .otile .tile-move { font-size: 11.5px; line-height: 13px; }
+  .otile .tile-move-dates:nth-child(2):last-child { font-size: 12.5px; line-height: 15px; }
+  .tile-blank { font-size: 12px; line-height: 15px; }
   .tile-label { font-size: 11.5px; line-height: 16px; }
   .tile-what { font-size: 12px; line-height: 16px; }
   .tile-alerts .tbd-chip { font-size: 11px; line-height: 20px; padding: 0 6px 0 5px; }

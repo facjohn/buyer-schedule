@@ -1,6 +1,7 @@
 // 버튼·입력 부품. 입력 글자는 16px 이상(아이폰이 확대하지 않게), 누르는 곳은 44px 이상.
 import { useId, useState, useRef } from 'react';
 import { fmtKo } from '../lib/dates.js';
+import { flagOf } from '../lib/flags.js';
 import { IconCalendar, IconDown } from './icons.jsx';
 
 export function Segmented({ options, value, onChange, label }) {
@@ -127,6 +128,39 @@ export function SelectField({ value, onChange, options, label, className = '' })
       </select>
       <IconDown size={20} />
     </div>
+  );
+}
+
+const TYPE_IN = '__type__';
+
+/** 나라 고르기(2026-12-31 사용자 요청): 고르면 국기가 바로 붙어 보인다. 목록에 없으면 '직접 쓰기'. 값은 국기 없는 한국어 이름 */
+export function CountryField({ value, onChange, choices, label }) {
+  const known = !value || choices.used.includes(value) || choices.rest.includes(value);
+  const [typing, setTyping] = useState(!known);
+  const option = (c) => <option key={c} value={c}>{`${flagOf(c)} ${c}`.trim()}</option>;
+  return (
+    <>
+      <div className="input select-input">
+        <select value={typing ? TYPE_IN : value} aria-label={label}
+          onChange={(e) => {
+            const t = e.target.value === TYPE_IN;
+            setTyping(t);
+            onChange(t ? '' : e.target.value);
+          }}>
+          <option value="">나라 고르기</option>
+          {choices.used.length > 0 && <optgroup label="거래하는 나라">{choices.used.map(option)}</optgroup>}
+          <optgroup label="다른 나라">{choices.rest.map(option)}</optgroup>
+          <option value={TYPE_IN}>직접 쓰기</option>
+        </select>
+        <IconDown size={20} />
+      </div>
+      {typing && (
+        <div className="country-type">
+          {flagOf(value) && <span className="country-flag">{flagOf(value)}</span>}
+          <TextField value={value} onChange={onChange} placeholder="나라 이름을 한국어로" label="나라 직접 쓰기" />
+        </div>
+      )}
+    </>
   );
 }
 
