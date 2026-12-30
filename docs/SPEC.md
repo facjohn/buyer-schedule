@@ -251,7 +251,7 @@ GitHub Pages 사이트는 저장소를 비공개로 해도 인터넷에 공개�
 
 | 탭 | 열 (시트 순서) |
 | --- | --- |
-| 스케줄 | id(id, 숨김) · 바이어(buyer, 바이어 탭 드롭다운) · No.(no) · 과일(fruit, 품목 탭 드롭다운) · 운송(ship: 20ft/40ft/항공) · 스펙(specKo) · 스펙 영어(specEn) · ETA(eta, 날짜) · 바이어가(price) · 산지가(cost) · 작업비(workCost) · 상태(status: 미정/확정) · 상차일(loadDate, 날짜) · 회사(exporter) · 산지(origin) · 수량(qty) · 메모(memo) · 번호 해(noYear) · 수정자(updatedBy) · 수정 시각(updatedAt) · 삭제(deleted, 체크박스) |
+| 스케줄 | id(id, 숨김) · 바이어(buyer, 바이어 탭 드롭다운) · No.(no) · 과일(fruit, 품목 탭 드롭다운) · 운송(ship: 20ft/40ft/항공) · 스펙(specKo) · 스펙 영어(specEn) · ETA(eta, 날짜) · 바이어가(price) · 산지가(cost) · 작업비(workCost) · 상태(status: 미정/확정) · 상차일(loadDate, 날짜) · 회사(exporter) · 산지(origin) · 수량(qty) · 메모(memo) · 번호 해(noYear) · 수정자(updatedBy) · 수정 시각(updatedAt) · 삭제(deleted, 체크박스) · 있으면 쓰는 칸: 바이어 컨펌 ETA(etaConfirm) · 바이어 컨펌 기록(etaConfirmBy) · 상차일 확인(loadCheck) · 상차일 확인 기록(loadCheckBy) |
 | 바이어 | 이름(name) · 영어 이름(nameEn) · 나라(country) · 나라 영어(countryEn) · 통화(currency) · 가격 단위(priceUnit) · 가격 조건(priceTerm) · 기본 회사(exporter) · 순서(sortOrder) · 숨김(archived) |
 | 품목 | 과일(fruitKo) · 영어(fruitEn) · 시즌 시작 월(seasonStart, 1~12) · 순서(sortOrder) |
 | 스펙 | 과일(fruitKo) · 스펙(specKo) · 스펙 영어(specEn) |

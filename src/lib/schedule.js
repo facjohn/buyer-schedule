@@ -2,6 +2,7 @@
 import { addMonths, fmtKoYear, fmtMonthKo } from './dates.js';
 import { movedShipments, tileMove } from './dateMoves.js';
 import { nameSize } from './tileName.js';
+import { originName } from './marks.js';
 import { TBD_BUYER, isTbdBuyer, isTbdOrigin } from './undecided.js';
 
 /** 날짜('yyyy-MM-dd')가 속한 시즌(7월 1일~다음 해 6월 30일)의 시작 해. 2027-03-05 → 2026 (서버 seasonYear_와 같다) */
@@ -382,7 +383,7 @@ export function lastCost(rows, { fruit, specKo }, excludeId) {
 export function originsOf(rows) {
   const count = new Map();
   for (const r of rows || []) {
-    const o = String(r.origin || '').trim();
+    const o = originName(r.origin); // '산지A농협 확인필요'는 '산지A농협'으로
     if (o) count.set(o, (count.get(o) || 0) + 1);
   }
   return [...count.entries()].sort((a, b) => b[1] - a[1] || cmp(a[0], b[0])).map(([o]) => o);

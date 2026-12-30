@@ -24,7 +24,13 @@ export function ActionSheet({ title, actions, onClose }) {
   );
 }
 
-export function Toast({ text }) {
+/** action: { label, run } 알림 안의 버튼(되돌리기) */
+export function Toast({ text, action }) {
   if (!text) return null;
-  return <div className="toast" role="status">{text}</div>;
+  return (
+    <div className={'toast' + (action ? ' has-action' : '')} role="status">
+      <span>{text}</span>
+      {action && <button type="button" className="toast-btn" onClick={action.run}>{action.label}</button>}
+    </div>
+  );
 }

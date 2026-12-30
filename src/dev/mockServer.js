@@ -108,12 +108,12 @@ const globals = {
 
 const names = Object.keys(globals);
 const body = Object.keys(sources).sort().map((k) => sources[k]).join('\n;\n') +
-  '\nreturn { doPost, seedSample, readTable_, appendRows_, TAB, COLUMNS, DEFAULT_FRUITS };';
+  '\nreturn { doPost, seedSample, readTable_, appendRows_, TAB, COLUMNS, OPTIONAL_COLUMNS, DEFAULT_FRUITS };';
 // eslint-disable-next-line no-new-func
 const gas = new Function(...names, body)(...names.map((n) => globals[n]));
 
 for (const key of Object.keys(gas.TAB)) {
-  sheets[gas.TAB[key]] = new MockSheet(gas.TAB[key], gas.COLUMNS[key].map((c) => c[1]));
+  sheets[gas.TAB[key]] = new MockSheet(gas.TAB[key], [...gas.COLUMNS[key], ...(gas.OPTIONAL_COLUMNS[key] || [])].map((c) => c[1]));
 }
 gas.appendRows_(gas.readTable_('fruits'), gas.DEFAULT_FRUITS.map((f, i) => ({
   fruitKo: f[0], fruitEn: f[1], seasonStart: f[0].includes('배') ? 9 : '', sortOrder: i + 1

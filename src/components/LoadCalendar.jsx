@@ -99,7 +99,7 @@ export default function LoadCalendar({ data }) {
               <span className="cal-list-count">{countShipments(rows)}대</span>
             </h2>
             {rows.length
-              ? rows.map((r) => <LoadRow key={r.id} r={r} />)
+              ? rows.map((r) => <LoadRow key={r.id} r={r} today={data.today} />)
               : <div className="empty-box">{picked === NONE ? '상차일 미정인 일정이 없어요.' : '이날은 상차가 없어요.'}</div>}
           </>
         ) : (

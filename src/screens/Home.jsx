@@ -128,7 +128,7 @@ function LoadingList({ data }) {
             {d.eta && <span className="nb">(ETA {fmtKoShort(d.eta)})</span>}
             {d.isToday && <span className="lday-tag today">오늘</span>}
           </h2>
-          {d.rows.map((r) => <LoadRow key={r.id} r={r} eta={d.eta ? '' : r.eta} />)}
+          {d.rows.map((r) => <LoadRow key={r.id} r={r} eta={d.eta ? '' : r.eta} today={data.today} />)}
         </section>
       ))}
     </div>

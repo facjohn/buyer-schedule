@@ -12,11 +12,16 @@
  */
 
 var SAVE_FIELDS = ['buyer', 'fruit', 'ship', 'specKo', 'specEn', 'eta', 'price', 'cost', 'workCost',
-  'status', 'loadDate', 'exporter', 'origin', 'qty', 'memo'];
-var DATE_FIELDS = ['eta', 'loadDate'];
+  'status', 'loadDate', 'exporter', 'origin', 'qty', 'memo', 'etaConfirm', 'loadCheck'];
+var DATE_FIELDS = ['eta', 'loadDate', 'etaConfirm'];
 var MONEY_FIELDS = ['price', 'cost', 'workCost'];
 var SHIP_VALUES = ['20ft', '40ft', '항공'];
-var STATUS_VALUES = ['미정', '확정'];
+// 물량 확보(2026-12-31 사용자 요청): 바이어 미정(@미정) 줄 가운데 산지 담당이 물량을 잡아 둔 것. 바이어를 정하면 저절로 비운다
+var HELD = '물량 확보';
+var STATUS_VALUES = ['미정', '확정', HELD];
+var TBD_BUYER = '@미정';
+// 출고리스트에서 자동으로 들어온 줄의 산지 끝에 붙는 글자. 사람이 그 줄을 저장하면 뗀다
+var UNVERIFIED_RE = /\s*확인필요$/;
 var LIST_MONTHS_BACK = 13;
 var MAX_ITEMS = 50;
 
@@ -79,13 +84,17 @@ function rowOut_(r, buyerMap, specMap) {
     price: moneyOut_(r.price),
     cost: moneyOut_(r.cost),
     workCost: moneyOut_(r.workCost),
-    status: str_(r.status) === '확정' ? '확정' : '미정',
+    status: STATUS_VALUES.indexOf(str_(r.status)) > 0 ? str_(r.status) : '미정',
     loadDate: toIsoDate_(r.loadDate),
     exporter: str_(r.exporter) || (b ? b.exporter : ''),
     exporterSet: !!str_(r.exporter), // 회사 칸에 직접 적힌 값인지(비어서 바이어 기본 회사를 쓰는지)
     origin: str_(r.origin),
     qty: str_(r.qty),
     memo: str_(r.memo),
+    etaConfirm: toIsoDate_(r.etaConfirm),
+    etaConfirmBy: str_(r.etaConfirmBy),
+    loadCheck: str_(r.loadCheck),
+    loadCheckBy: str_(r.loadCheckBy),
     updatedBy: str_(r.updatedBy),
     updatedAt: toIsoDateTime_(r.updatedAt)
   };
@@ -510,7 +519,7 @@ function save_(member, items) {
         byId[result.id] = result.row;
         if (isSaveKey_(item.key)) rememberMade_(cache, props, item.key, result.id);
       }
-      saved.push({ key: item.key || null, id: result.id, no: result.no, noYear: result.noYear, changed: result.changed });
+      saved.push({ key: item.key || null, id: result.id, no: result.no, noYear: result.noYear, changed: result.changed, stale: result.stale || false });
 
       // 처음 쓰는 스펙은 사전에 더하고, 앱에서 영어를 고쳤으면 사전도 고친다.
       var fruit = result.final.fruit, specKo = result.final.specKo, specEn = result.final.specEn;
@@ -547,6 +556,7 @@ function updateRow_(cur, changes, join, typed, nb, member, now) {
   var t = nb.table;
   var writes = {};
   Object.keys(changes).forEach(function (f) {
+    if (t.map[f] === undefined) throw new Error('시트의 스케줄 탭에 확인 표시 칸이 없어서 표시하지 못했어요.');
     if (changes[f].key !== cellKey_(f, cur[f])) writes[f] = changes[f].value;
   });
 
@@ -588,7 +598,15 @@ function updateRow_(cur, changes, join, typed, nb, member, now) {
   if ((writes.specKo !== undefined || writes.fruit !== undefined) && !changes.specEn && str_(cur.specEn)) {
     writes.specEn = '';
   }
+  var stale = applyMarks_(writes, cur, t.map, member, now);
+  // 물량 확보는 바이어 미정 줄에만. 바이어를 정하면 비운다
+  var status = writes.status !== undefined ? writes.status : str_(cur.status);
+  if (status === HELD && buyer !== TBD_BUYER) writes.status = '';
   var fields = Object.keys(writes);
+  // 자동으로 들어온 줄('산지A농협 확인필요')은 사람이 무엇이든 저장하면 확인된 줄이다
+  if (fields.length && writes.origin === undefined && UNVERIFIED_RE.test(str_(cur.origin))) {
+    writes.origin = str_(cur.origin).replace(UNVERIFIED_RE, '');
+  }
   if (fields.length) {
     writes.updatedBy = member.name;
     writes.updatedAt = now;
@@ -596,13 +614,47 @@ function updateRow_(cur, changes, join, typed, nb, member, now) {
   }
 
   return {
-    id: str_(cur.id), no: no ? noCell_(no) : null, noYear: noYear, changed: fields.length,
+    id: str_(cur.id), no: no ? noCell_(no) : null, noYear: noYear, changed: fields.length, stale: stale,
     final: {
       fruit: str_(writes.fruit !== undefined ? writes.fruit : cur.fruit),
       specKo: str_(writes.specKo !== undefined ? writes.specKo : cur.specKo),
       specEn: str_(writes.specEn !== undefined ? writes.specEn : cur.specEn)
     }
   };
+}
+
+/**
+ * ETA 바이어 컨펌과 상차일 확인 표시(2026-12-31 사용자 요청). writes에 더할 칸을 채운다.
+ * - 표시할 때: 지금(저장 뒤) 날짜와 같을 때만 쓰고 누가 언제 했는지 적는다. 그사이 날짜가 바뀌었으면 쓰지 않고 true(stale)를 돌려준다.
+ * - ETA나 바이어가 바뀌면 바이어 컨펌을, ETA나 상차일이 바뀌면 상차일 확인을 비운다.
+ */
+function applyMarks_(writes, cur, map, member, now) {
+  var after = function (f) { return writes[f] !== undefined ? writes[f] : cur[f]; };
+  var eta = toIsoDate_(after('eta'));
+  var load = toIsoDate_(after('loadDate'));
+  var stamp = member.name + ' ' + Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm');
+  var stale = false;
+  [
+    { mark: 'etaConfirm', by: 'etaConfirmBy', want: eta, reset: writes.eta !== undefined || writes.buyer !== undefined },
+    { mark: 'loadCheck', by: 'loadCheckBy', want: load ? load + '/' + eta : '', reset: writes.eta !== undefined || writes.loadDate !== undefined }
+  ].forEach(function (m) {
+    if (map[m.mark] === undefined) return;
+    var set = writes[m.mark];
+    var by;
+    if (set) {
+      if (m.want && cellKey_(m.mark, set) === m.want) by = stamp;
+      else {
+        delete writes[m.mark];
+        stale = true;
+      }
+    } else if (set === '') by = '';
+    if (by === undefined && m.reset && str_(cur[m.mark])) {
+      writes[m.mark] = '';
+      by = '';
+    }
+    if (by !== undefined && map[m.by] !== undefined && by !== str_(cur[m.by])) writes[m.by] = by;
+  });
+  return stale;
 }
 
 function newRow_(changes, join, typed, nb, member, now) {
@@ -615,6 +667,10 @@ function newRow_(changes, join, typed, nb, member, now) {
   addContainer_(nb, buyer, p.no, p.noYear);
   markNo_(nb.state, buyer, p.no, p.noYear);
 
+  // 새 줄에는 확인 표시를 옮기지 않는다. 물량 확보는 바이어 미정 줄에만
+  delete row.etaConfirm;
+  delete row.loadCheck;
+  if (row.status === HELD && buyer !== TBD_BUYER) row.status = '';
   row.id = newId_();
   row.no = noCell_(p.no);
   row.noYear = p.noYear;
@@ -690,7 +746,10 @@ function cleanChanges_(changes, ctx) {
       if (value === null) throw new Error('운송은 20ft, 40ft, 항공 중 하나예요.');
     } else if (f === 'status') {
       value = str_(v);
-      if (value && STATUS_VALUES.indexOf(value) < 0) throw new Error('상태는 미정이나 확정이에요.');
+      if (value && STATUS_VALUES.indexOf(value) < 0) throw new Error('상태는 ' + STATUS_VALUES.join(', ') + ' 중 하나예요.');
+    } else if (f === 'loadCheck') {
+      value = str_(v);
+      if (value && !/^\d{4}-\d{2}-\d{2}\/(\d{4}-\d{2}-\d{2})?$/.test(value)) throw new Error('상차일 확인 표시가 이상해요: ' + value);
     } else if (DATE_FIELDS.indexOf(f) >= 0) {
       value = parseIsoDate_(v);
     } else if (MONEY_FIELDS.indexOf(f) >= 0) {

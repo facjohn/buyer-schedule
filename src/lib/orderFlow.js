@@ -7,6 +7,7 @@
 //   띠 위의 과일 이름은 지금 나가는 과일(누구에게든 최근 30일 안에 실었거나 앞으로 실을 것)이 먼저, 없으면 이번 시즌에 샀던 과일.
 import { addDays, daysBetween, fmtKoShort, weekdayKo } from './dates.js';
 import { countShipments, seasonStartIso, shortNo, sortByNo } from './schedule.js';
+import { isUnverified } from './marks.js';
 import { isTbdBuyer } from './undecided.js';
 
 export const WEEKS = 2; // 이번 주, 다음 주(2026-12-31 사용자 요청 "이번 주랑 다음 주까지만")
@@ -39,7 +40,7 @@ export function runningFruits(rows, today) {
 }
 
 /**
- * 챙길 게 남은 앞으로의 선적: 산지 칸이 '확인필요'로 끝남(출고리스트에서 자동으로 들어온 줄)이거나, 7일 안에 싣는데 빈칸이 있는 것.
+ * 챙길 게 남은 앞으로의 선적: 산지 칸이 '확인필요'로 끝나거나(출고리스트에서 자동으로 들어온 줄), 7일 안에 싣는데 빈칸이 있는 것.
  * 상차가 가까운 것 하나와 나머지 수. { name: '3번', text: '스펙·바이어가 빈칸', more } 없으면 null
  */
 export function blankSoon(rows, today) {
@@ -53,7 +54,7 @@ export function blankSoon(rows, today) {
       !r.fruit && '과일', !r.ship && '운송', !r.specKo && '스펙',
       !r.eta && 'ETA', (r.price === null || r.price === undefined || r.price === '') && '바이어가', !origin && '산지'
     ].filter(Boolean); // 산지 '미정'은 빨간 꼬리표가 따로 있다
-    const text = origin.endsWith('확인필요') ? '확인필요' : empty.length ? `${empty.slice(0, 2).join('·')}${empty.length > 2 ? ' 등' : ''} 빈칸` : '';
+    const text = isUnverified(origin) ? '확인필요' : empty.length ? `${empty.slice(0, 2).join('·')}${empty.length > 2 ? ' 등' : ''} 빈칸` : '';
     if (text) found.push({ name: shortNo(r.no) ? shortNo(r.no) + '번' : r.fruit || '번호 없음', text });
   }
   return found.length ? { ...found[0], more: found.length - 1 } : null;

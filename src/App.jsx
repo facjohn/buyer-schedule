@@ -4,6 +4,7 @@ import { clearCode, saveCode, takeCodeFromUrl, CODE_EVENT } from './lib/link.js'
 import { useRoute, replace, userBack, canGoForward, goForward } from './router.js';
 import { useSwipeNav, isIosStandalone } from './hooks/useSwipeBack.js';
 import { buyerLabel } from './lib/undecided.js';
+import { loadKey, HELD } from './lib/marks.js';
 import { useScheduleData, clearCache } from './hooks/useScheduleData.js';
 import { Toast } from './components/Sheet.jsx';
 import CodeEntry from './screens/CodeEntry.jsx';
@@ -14,6 +15,7 @@ import JpgPreview from './screens/JpgPreview.jsx';
 import BuyerForm from './screens/BuyerForm.jsx';
 
 const FOCUS_MS = 15000;
+const UNDO_MS = 5000; // 날짜 표시를 누른 뒤 '되돌리기'가 보이는 시간
 const FAILED_KEY = 'bs.failed'; // 저장하지 못한 줄(다시 시도할 수 있게 이 폰에 남겨 둔다)
 const QUEUE_KEY = 'bs.queue'; // 보내는 중인 줄(앱이 닫혀 결과를 모르면 다음에 열 때 '저장하지 못한 줄'로)
 
@@ -108,16 +110,20 @@ export default function App() {
     writeList(QUEUE_KEY, on ? [...list, job] : list);
   }, []);
 
-  const showToast = useCallback((text) => {
+  const [toastAction, setToastAction] = useState(null);
+  const showToast = useCallback((text, action = null) => {
     setToast(text);
+    setToastAction(action);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(''), 2600);
+    toastTimer.current = setTimeout(() => setToast(''), action ? UNDO_MS : 2600);
   }, []);
+  const afterRef = useRef(null); // 저장이 된 다음에 할 일(합친 줄 빼기)
 
   /**
    * 뒤에서 보내기. 창구가 저장·지우기 결과에 새 목록을 붙여 주면(withList) 그걸로 바로 바꾸고,
    * 실패하면 화면에 먼저 보여 준 것을 거두고 '저장하지 못한 줄'에 남긴다(다시 시도·버리기).
-   * job: { key, action: 'save'|'remove', payload, label, buyer }
+   * job: { key, action: 'save'|'remove', payload, label, buyer, quiet, after }
+   * quiet: 날짜 표시처럼 알림을 따로 이미 보여 준 일, after: { id, label } 저장이 된 뒤에 뺄 줄(그 줄에 합치기)
    */
   const runJob = useCallback((job0) => {
     const job = { ...job0, at: job0.at || Date.now() };
@@ -143,9 +149,17 @@ export default function App() {
           if (!Object.keys(changes).length && !no) return null;
           return { ...x, payload: { items: [{ ...it, changes, no }] } };
         }).filter(Boolean));
-        if (job.action === 'save') {
+        if (job.after && afterRef.current) afterRef.current(job.after);
+        const stale = job.action === 'save' && res.saved && res.saved[0] && res.saved[0].stale;
+        if (stale) {
+          showToast('그사이 날짜가 바뀌어서 표시하지 않았어요. 새 날짜를 봐 주세요');
+        } else if (job.quiet) {
+          // 누를 때 이미 알렸다(되돌리기 버튼이 바로 사라지지 않게)
+        } else if (job.action === 'save') {
           const sv = res.saved && res.saved[0];
-          showToast(sv && sv.no ? `저장했어요 · ${buyerLabel(job.buyer)} No. ${sv.no}` : '저장했어요');
+          const ch = (job.payload.items[0] && job.payload.items[0].changes) || {};
+          if (ch.status === HELD) showToast('물량 확보로 저장했어요');
+          else showToast(sv && sv.no ? `저장했어요 · ${buyerLabel(job.buyer)} No. ${sv.no}` : '저장했어요');
         } else {
           showToast('지웠어요 · 시트의 삭제 칸에 표시만 했어요');
         }
@@ -172,13 +186,29 @@ export default function App() {
   // meta: { buyer, eta, fruit, optimistic: { kind, id, patch, row }, label }
   const save = useCallback(async (items, meta = {}) => {
     const key = (items[0] && items[0].key) || `sv${Date.now().toString(36)}`;
-    const { buyer, eta, fruit, optimistic, label } = meta;
+    const { buyer, eta, fruit, optimistic, label, after } = meta;
     lastSaved.current = { buyer, eta, fruit, at: Date.now() };
     if (optimistic) addPending({ key, ...optimistic });
     showToast('저장 중… 시트에 넣고 있어요');
-    runJob({ key, action: 'save', payload: { items }, label: label || '스케줄', buyer });
+    runJob({ key, action: 'save', payload: { items }, label: label || '스케줄', buyer, after });
     return true;
   }, [addPending, runJob, showToast]);
+
+  // 날짜 누르기(2026-12-31 사용자 요청): kind 'eta' 바이어 컨펌, 'load' 상차일 확인. on이 false면 풀기. 이름과 시각은 창구가 적는다
+  const me = data && data.me ? data.me.name : '';
+  const mark = useCallback((row, kind, on) => {
+    const field = kind === 'eta' ? 'etaConfirm' : 'loadCheck';
+    const value = !on ? '' : kind === 'eta' ? row.eta : loadKey(row);
+    const name = kind === 'eta' ? '바이어 컨펌' : '상차일 확인';
+    const key = `mk${row.id}${Date.now().toString(36)}`;
+    addPending({ key, kind: 'edit', id: row.id, quiet: true, patch: { [field]: value, [field + 'By']: on ? me : '' } });
+    showToast(on ? (kind === 'eta' ? '바이어 컨펌으로 표시했어요' : '상차일을 확인했어요') : `${name}을 풀었어요`,
+      on ? { label: '되돌리기', run: () => mark(row, kind, false) } : null); // 풀 때는 이미 한 번 물었다
+    runJob({
+      key, action: 'save', quiet: true, buyer: row.buyer, payload: { items: [{ id: row.id, key, changes: { [field]: value } }] },
+      label: [buyerLabel(row.buyer), row.no ? 'No. ' + row.no : '', name].filter(Boolean).join(' ')
+    });
+  }, [addPending, runJob, showToast, me]);
 
   const remove = useCallback(async (id, label) => {
     const key = `rm${id}${Date.now().toString(36)}`;
@@ -187,6 +217,8 @@ export default function App() {
     runJob({ key, action: 'remove', payload: { ids: [id] }, label: label || '줄 지우기' });
     return true;
   }, [addPending, runJob, showToast]);
+
+  afterRef.current = (a) => remove(a.id, a.label);
 
   const retryFailed = useCallback(() => {
     const list = failed;
@@ -259,7 +291,7 @@ export default function App() {
     const ls = lastSaved.current;
     const recent = ls && ls.buyer === second && Date.now() - ls.at < FOCUS_MS;
     screen = (
-      <BuyerSchedule key={second} data={data} buyerName={second} onRemove={remove}
+      <BuyerSchedule key={second} data={data} buyerName={second} onRemove={remove} onMark={mark}
         focusEta={recent ? ls.eta : null} focusFruit={recent ? ls.fruit : null}
         onFocusUsed={useFocus} />
     );
@@ -299,7 +331,7 @@ export default function App() {
       )}
       </div>
       {screen}
-      <Toast text={toast} />
+      <Toast text={toast} action={toastAction} />
     </>
   );
 }

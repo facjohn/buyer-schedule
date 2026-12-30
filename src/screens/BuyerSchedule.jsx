@@ -7,13 +7,14 @@ import { fmtKo } from '../lib/dates.js';
 import { isTbdBuyer, rowsForBuyer } from '../lib/undecided.js';
 import { parseCalc, rowGuide } from '../lib/breakeven.js';
 import { movedShipments } from '../lib/dateMoves.js';
+import { canCheckLoad, canConfirmEta, etaConfirmed, loadChecked, markBy } from '../lib/marks.js';
 import { useRemembered } from '../lib/uiMemory.js';
 import { navigate, back } from '../router.js';
 import ScheduleRow, { TableHead } from '../components/ScheduleRow.jsx';
 import MoveList from '../components/DateMoves.jsx';
 import { ActionSheet } from '../components/Sheet.jsx';
 import { Chip } from '../components/Controls.jsx';
-import { IconBack, IconCopy, IconEdit, IconImage, IconPlus, IconTrash } from '../components/icons.jsx';
+import { IconBack, IconClose, IconCopy, IconEdit, IconImage, IconPlus, IconTrash } from '../components/icons.jsx';
 
 // 기간은 둘: 앞으로(future, 기본, ETA 미정 포함)와 지난 일정(past, 이번 시즌 것만)
 function periodShows(period, eta, today) {
@@ -26,7 +27,7 @@ function periodFor(eta, today) {
   return eta && eta < today && eta >= seasonStartIso(today) ? 'past' : 'future';
 }
 
-export default function BuyerSchedule({ data, buyerName, focusEta, focusFruit, onFocusUsed, onRemove }) {
+export default function BuyerSchedule({ data, buyerName, focusEta, focusFruit, onFocusUsed, onRemove, onMark }) {
   // 기간·과일 필터는 줄을 열었다 돌아와도 그대로. 방금 저장한 줄이 안 보이게 걸려 있으면 그 줄이 보이게 바꾼다.
   const [periodRaw, setPeriod] = useRemembered('buyer.period.' + buyerName, 'future', (prev) => {
     const p = prev === 'past' ? 'past' : 'future';
@@ -43,6 +44,7 @@ export default function BuyerSchedule({ data, buyerName, focusEta, focusFruit, o
     if (onFocusUsed && ((focusEta !== null && focusEta !== undefined) || savedJustNow)) onFocusUsed();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [unmark, setUnmark] = useState(null); // 풀지 묻는 중인 표시 { row, kind }
 
   const buyer = data.buyers.find((b) => b.name === buyerName) || { name: buyerName, currency: 'USD' };
   // @미정은 바이어 미정 줄과 산지 미정 줄(다른 바이어 줄도)을 모아 보인다(2026-10-30 사용자 요청)
@@ -56,6 +58,14 @@ export default function BuyerSchedule({ data, buyerName, focusEta, focusFruit, o
   const rows = useMemo(() => inPeriod.filter((r) => !activeFruit || r.fruit === activeFruit), [inPeriod, activeFruit]);
   // 앞으로: No. 순서대로(ETA 미정 줄도 제 번호 자리에). 지난 일정: ETA가 최근인 것이 맨 위(2026-10-20 사용자 요청). 월 제목은 달이 바뀔 때만
   const groups = groupInNoOrder(period === 'past' ? sortRecentFirst(rows) : sortByNo(rows), data.today);
+
+  // 날짜 누르기: 표시는 바로, 푸는 것은 한 번 물어본다(실수로 풀리지 않게)
+  const tapDate = (row, kind) => {
+    if (kind === 'eta' ? etaConfirmed(row) : loadChecked(row)) setUnmark({ row, kind });
+    else onMark(row, kind, true);
+  };
+  const canMark = rows.some((r) => canConfirmEta(r, data.today) || canCheckLoad(r, data.today));
+  const anyMark = rows.some((r) => etaConfirmed(r) || loadChecked(r));
 
   const closeMenu = () => {
     setMenuRow(null);
@@ -102,6 +112,8 @@ export default function BuyerSchedule({ data, buyerName, focusEta, focusFruit, o
       {/* 출고리스트 때문에 날짜가 바뀐 선적(홈 바둑판 칸의 노란 표시를 누르고 들어왔을 때 모두 보이게) */}
       {period === 'future' && !tbdView && <MoveList ships={movedShipments(inPeriod, data.today)} />}
 
+      {canMark && !anyMark && <p className="period-note">날짜를 누르면 표시돼요. ETA는 바이어 컨펌, 상차일은 확인이에요.</p>}
+
       <div className="table">
         <TableHead />
         {groups.map((g) => (
@@ -110,6 +122,7 @@ export default function BuyerSchedule({ data, buyerName, focusEta, focusFruit, o
             {g.rows.map((r) => (
               <ScheduleRow key={r.id} row={r} currency={buyerCurrency(data, r.buyer, buyer)} today={data.today} showBuyer={tbdView}
                 guide={rowGuide(calc, data, r)}
+                onMark={(kind) => tapDate(r, kind)}
                 onTap={() => navigate('/edit/' + encodeURIComponent(r.id))}
                 onLong={() => setMenuRow(r)} />
             ))}
@@ -135,6 +148,18 @@ export default function BuyerSchedule({ data, buyerName, focusEta, focusFruit, o
           <IconPlus size={22} /> 추가
         </button>
       </div>
+
+      {unmark && (
+        <ActionSheet
+          title={[`No. ${unmark.row.no || ''} · ${unmark.kind === 'eta' ? 'ETA ' + fmtKo(unmark.row.eta) : '상차 ' + fmtKo(unmark.row.loadDate)}`,
+            markBy(unmark.kind === 'eta' ? unmark.row.etaConfirmBy : unmark.row.loadCheckBy)].filter(Boolean).join(' · ')}
+          onClose={() => setUnmark(null)}
+          actions={[{
+            label: unmark.kind === 'eta' ? '바이어 컨펌 풀기' : '확인 풀기', danger: true, icon: <IconClose />,
+            onClick: () => { const u = unmark; setUnmark(null); onMark(u.row, u.kind, false); }
+          }]}
+        />
+      )}
 
       {menuRow && (
         <ActionSheet

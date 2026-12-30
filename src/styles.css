@@ -774,3 +774,84 @@ html.swiping { overflow-x: clip; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes tile-in { from { transform: translateY(10px) scale(0.94); opacity: 0; } }
 @keyframes drop-in { from { transform: translateY(-100%); opacity: 0; } }
+
+/* ── 확인 표시(2026-12-31 사용자 요청): ETA를 누르면 바이어 컨펌(파랑), 상차일을 누르면 확인(초록). 색만으로 구분하지 않게 ✓와 글자를 같이.
+   빨강(미정)·주황(상차 끝남)·노랑(날짜 바뀜)과 겹치지 않는 색. 누를 자리는 날짜마다 높이 44px ── */
+.dmark {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; flex: none; width: calc(100% + 7px); min-height: 44px;
+  margin: 0 0 0 -7px; padding: 1px 6px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.dmark:not(.on) > .load, .dmark:not(.on) > .eta { text-decoration: underline dashed 1px; text-decoration-color: #A9B3AE; text-underline-offset: 4px; }
+.dmark.eta.on { background: #E4EDFF; border-color: #2459C4; }
+.dmark.load.on { background: #DDF3E8; border-color: #1F6B4F; }
+.dmark.need { background: #FFF6E5; border: 1px dashed #D08A1E; }
+.need-text { font-size: 12px; line-height: 16px; font-weight: 700; color: #8A4B00; white-space: nowrap; }
+.need-chip { padding: 0 6px; border: 1px dashed #D08A1E; border-radius: 6px; background: #FFF6E5; color: #8A4B00; font-size: 11.5px; line-height: 18px; font-weight: 700; white-space: nowrap; }
+.dmark:active { opacity: 0.7; }
+.srow-dates:has(.dmark) { row-gap: 2px; }
+.srow[role='button']:has(.dmark:active) { transform: none; background: #fff; }
+.mark-text { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; line-height: 16px; font-weight: 700; white-space: nowrap; }
+.mark-text svg { flex: none; }
+.dmark.eta .mark-text, .mark-chip.eta, .mark-notes .eta .mark-text { color: #1B479F; }
+.dmark.load .mark-text, .mark-chip.load, .mark-notes .load .mark-text { color: #17573F; }
+.mark-chip { padding: 0 6px; border-radius: 6px; line-height: 20px; }
+.mark-chip .mark-text { font-size: 11.5px; line-height: 20px; }
+.mark-chip.eta { background: #E4EDFF; }
+.mark-chip.load { background: #DDF3E8; }
+.mark-chip.all { background: #1F6B4F; color: #fff; }
+/* 둘 다 확인된 줄: 왼쪽 초록 띠와 "다 확인됨" */
+.srow.checked, .lrow.checked { box-shadow: inset 5px 0 0 #1F6B4F; }
+.mark-notes { display: flex; flex-direction: column; gap: 2px; margin-top: -4px; }
+.mark-notes p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; line-height: 18px; color: var(--text-2); }
+
+/* 확인필요: 출고리스트에서 자동으로 들어온 줄. 작게 */
+.unv-chip {
+  display: inline-block; padding: 0 5px; border: 1px dashed var(--tbc); border-radius: 6px; background: #fff; color: var(--tbc);
+  font-size: 11px; line-height: 18px; font-weight: 700; white-space: nowrap;
+}
+/* 물량 확보: 급한 빨강과 구분되는 차분한 남색, 깜빡이지 않는다 */
+.held-chip { padding: 0 7px; border-radius: 6px; background: #35507A; color: #fff; font-size: 12.5px; line-height: 22px; font-weight: 700; white-space: nowrap; }
+.held-btn {
+  width: 100%; min-height: 48px; border: 1px solid #35507A; border-radius: 12px; background: #fff; color: #35507A; font-size: 16px; font-weight: 700;
+}
+.held-btn.on { background: #35507A; color: #fff; }
+.held-btn .mark-text { font-size: 16px; line-height: 22px; gap: 6px; }
+.held-btn .mark-text svg { width: 18px; height: 18px; }
+.input.select-input.held, .picker-btn.held { background: #EDF1F8; border-color: #35507A; }
+
+/* 바이어 찾기 */
+.picker-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; font-weight: 600; }
+.picker-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-btn svg { flex: none; }
+.picker-btn.tbd { background: var(--urgent); border-color: var(--urgent); color: #fff; }
+.picker-back { align-items: flex-start; }
+.picker { width: 100%; max-width: 480px; max-height: 100dvh; background: #fff; border-radius: 0 0 16px 16px; display: flex; flex-direction: column; }
+.picker-head { display: flex; align-items: center; gap: 4px; padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 10px 16px; border-bottom: 1px solid var(--line); }
+.picker-head .input { flex: 1; min-width: 0; }
+.picker-list { flex: 1; min-height: 0; max-height: 70dvh; overflow-y: auto; padding: 0 16px 12px; -webkit-overflow-scrolling: touch; }
+.picker-list .hint { padding: 16px 0; }
+.picker-item {
+  width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-bottom: 1px solid var(--line);
+  background: transparent; text-align: left; font-size: 16px;
+}
+.picker-item.on .picker-name { color: var(--brand); font-weight: 700; }
+.picker-flag { width: 24px; flex: none; font-size: 20px; }
+.picker-name { min-width: 0; overflow-wrap: anywhere; }
+.picker-country { margin-left: auto; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+
+/* 이미 있어요 */
+.sheet.similar { max-height: 92dvh; overflow-y: auto; gap: 10px; padding-top: 18px; }
+.similar-title { font-size: 20px; line-height: 26px; font-weight: 700; }
+.similar-sub { font-size: 14px; line-height: 20px; color: var(--text-2); word-break: keep-all; }
+.similar-list { display: flex; flex-direction: column; gap: 10px; }
+.similar-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 14.5px; line-height: 20px; }
+.similar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.similar-by { font-size: 12.5px; line-height: 17px; color: var(--text-2); }
+.similar-by:empty { display: none; }
+.sheet.similar .btn-primary, .sheet.similar .btn-secondary { flex: none; width: 100%; height: 48px; }
+.fill-box { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; background: var(--brand-soft); font-size: 14px; line-height: 20px; }
+
+/* 되돌리기가 붙은 알림 */
+.toast.has-action { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 16px; }
+.toast-btn { min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: #9FE0C4; font-size: 14px; font-weight: 700; white-space: nowrap; }

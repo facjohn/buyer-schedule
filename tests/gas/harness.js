@@ -82,7 +82,7 @@ function kstParts(d) {
 }
 
 /** apps-script/*.js 를 불러온 시험장. sheets: { 탭키: [객체...] }, tabs: { 탭이름: [[칸...]...] }(있어도 되고 없어도 되는 탭) */
-export function makeWorld(sheets = {}, tabs = {}) {
+export function makeWorld(sheets = {}, tabs = {}, { marks = true } = {}) {
   const props = new Map();
   const cacheMap = new Map();
   const book = { sheets: {} };
@@ -128,8 +128,10 @@ export function makeWorld(sheets = {}, tabs = {}) {
     vm.runInContext(fs.readFileSync(path.join(GAS_DIR, f), 'utf8'), ctx, { filename: f });
   }
 
+  // 확인 표시 칸은 있어도 되고 없어도 되는 칸(marks: false면 없는 시트)
+  const colsOf = (key) => [...ctx.COLUMNS[key], ...((marks && ctx.OPTIONAL_COLUMNS[key]) || [])];
   for (const key of Object.keys(ctx.TAB)) {
-    const cols = ctx.COLUMNS[key];
+    const cols = colsOf(key);
     const header = cols.map((c) => c[1]);
     const rows = (sheets[key] || []).map((o) => cols.map((c) => (o[c[0]] === undefined ? '' : o[c[0]])));
     book.sheets[ctx.TAB[key]] = new MockSheet(ctx.TAB[key], [header, ...rows]);
@@ -145,7 +147,7 @@ export function makeWorld(sheets = {}, tabs = {}) {
     /** 탭을 객체 배열로 다시 읽는다(시트 행 번호 _row 포함). */
     read: (key) => {
       const sh = book.sheets[ctx.TAB[key]];
-      const cols = ctx.COLUMNS[key];
+      const cols = colsOf(key);
       return sh.data.slice(1).map((line, i) => {
         const o = { _row: i + 2 };
         cols.forEach((c, j) => { o[c[0]] = line[j] === undefined ? '' : line[j]; });

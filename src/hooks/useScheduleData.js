@@ -113,7 +113,7 @@ export function useScheduleData(code, onAuthFail) {
     if (pending.length) {
       let rows = d.rows;
       for (const op of pending) {
-        if (op.kind === 'edit') rows = rows.map((r) => (r.id === op.id ? { ...r, ...op.patch, pending: true } : r));
+        if (op.kind === 'edit') rows = rows.map((r) => (r.id === op.id ? { ...r, ...op.patch, ...(op.quiet ? {} : { pending: true }) } : r)); // quiet: 날짜 표시(누른 뒤에도 바로 다시 누를 수 있게)
         else if (op.kind === 'remove') rows = rows.filter((r) => r.id !== op.id);
         else if (op.kind === 'new' && op.row) rows = [...rows, { ...op.row, pending: true }];
       }

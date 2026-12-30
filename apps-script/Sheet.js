@@ -75,6 +75,19 @@ var COLUMNS = {
   ]
 };
 
+// 있어도 되고 없어도 되는 칸(2026-12-31 사용자 요청: ETA를 누르면 바이어 컨펌, 상차일을 누르면 확인).
+// 머리글이 없으면 표시만 안 되고 앱은 그대로 돈다. 표시는 그때의 날짜와 같을 때만 살아 있다(앱·시트·예약 작업 누가 날짜를 바꿔도 저절로 풀림).
+//   바이어 컨펌 ETA: 컨펌받은 ETA 날짜(지금 ETA와 같을 때만 컨펌) · 상차일 확인: 글자 '상차일/ETA'(지금 값과 같을 때만 확인)
+//   기록 두 칸: 글자 '이름 yyyy-MM-dd HH:mm'
+var OPTIONAL_COLUMNS = {
+  schedule: [
+    ['etaConfirm', '바이어 컨펌 ETA'],
+    ['etaConfirmBy', '바이어 컨펌 기록'],
+    ['loadCheck', '상차일 확인'],
+    ['loadCheckBy', '상차일 확인 기록']
+  ]
+};
+
 // 본전 가격 안내에 쓰는 자료 탭(운임·규격별 비용·환율, 2026-12-26 사용자 요청). 있어도 되고 없어도 된다:
 // 처음 설정·머리글 잠금에 넣지 않고, 없으면 앱에 안내만 안 보인다. 줄 모양은 docs/SPEC.md '본전 자료 탭'.
 var CALC_TAB = '본전 자료';
@@ -105,6 +118,10 @@ function headerMap_(key, header) {
     var idx = names.indexOf(c[1]);
     if (idx < 0) throw new Error('"' + TAB[key] + '" 탭 머리글에 "' + c[1] + '" 칸이 없어요.');
     map[c[0]] = idx;
+  });
+  (OPTIONAL_COLUMNS[key] || []).forEach(function (c) {
+    var idx = names.indexOf(c[1]);
+    if (idx >= 0) map[c[0]] = idx;
   });
   return map;
 }

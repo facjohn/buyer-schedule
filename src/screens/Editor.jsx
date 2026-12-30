@@ -4,23 +4,28 @@
 // - 빈 칸이 있어도 저장한다(2026-11-10 사용자 요청 "빈칸을 모두 안 채워도 저장되게"). 바이어를 비우면 바이어 미정(@미정),
 //   ETA를 비우면 ETA 미정으로 저장된다. 빈 과일·운송·스펙은 목록에서 비어 보이고 JPG 미리보기가 알려 준다.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fmtKoDateTime } from '../lib/dates.js';
+import { fmtKo, fmtKoDateTime } from '../lib/dates.js';
 import { currencySymbol, fmtWon, moneyInput, parseMoney } from '../lib/money.js';
 import { containersOf, noYearOf, seasonYear, derivedSpecEn, lastCost, lastPrice, originsOf, seasonLabel, seasonStartIso, specEnOf, suggestNo } from '../lib/schedule.js';
 import { isPlainNo, planNo } from '../lib/noPlan.js';
 import { TBD_BUYER, TBD_ORIGIN, buyerLabel, isTbdBuyer, isTbdOrigin } from '../lib/undecided.js';
+import { HELD, etaConfirmed, isUnverified, loadChecked, markBy, originName } from '../lib/marks.js';
+import { clearFill, fillBlanks, peekFill, setFill, similarRows } from '../lib/similar.js';
 import { baseFruit, breakeven, guideText, hasSpec, matchSpec, moreSpecs, parseCalc, specButtons, toggleSpec, workValues } from '../lib/breakeven.js';
 import { back, buyerPath, replace, setLeaveGuard } from '../router.js';
 import { Chip, DateField, Field, MoneyField, Segmented, SelectField, TextField } from '../components/Controls.jsx';
 import { IconAlert, IconClose, IconTrash } from '../components/icons.jsx';
 import PriceGuide from '../components/PriceGuide.jsx';
+import BuyerPicker from '../components/BuyerPicker.jsx';
+import SimilarSheet from '../components/SimilarSheet.jsx';
+import { MarkText } from '../components/Marks.jsx';
 
 // 회사(exporter)와 스펙 영어(specEn)는 따로 다룬다(아래 buildChanges).
 // 회사 칸은 화면에 없다(바이어 탭 기본 회사를 따름, 바꿀 땐 시트에서). 수량·메모도 시트에서만 다루고 앱은 건드리지 않는다.
-// 미정/확정 상태는 2026-10-19 사용자 요청으로 없앴다(시트의 상태 칸은 앱이 건드리지 않음)
+// 미정/확정 상태는 2026-10-19 사용자 요청으로 없앴다. 상태 칸은 바이어 미정 줄의 '물량 확보'에만 쓴다(2026-12-31 사용자 요청)
 const PLAIN_FIELDS = ['buyer', 'fruit', 'ship', 'origin', 'specKo', 'eta', 'loadDate'];
 const MONEY_FIELDS = ['price', 'cost', 'workCost'];
-const ALL_FIELDS = [...PLAIN_FIELDS, 'no', 'specEn', 'exporter', ...MONEY_FIELDS];
+const ALL_FIELDS = [...PLAIN_FIELDS, 'status', 'no', 'specEn', 'exporter', ...MONEY_FIELDS];
 const SHIPS = ['20ft', '40ft', '항공'];
 
 function formFromRow(row) {
@@ -36,7 +41,8 @@ function formFromRow(row) {
     cost: moneyInput(row.cost, 0),
     workCost: moneyInput(row.workCost, 0),
     exporter: row.exporter || '',
-    origin: row.origin || '',
+    origin: originName(row.origin), // '확인필요'는 떼고 보인다(저장하면 창구가 시트에서도 뗀다)
+    status: row.status === HELD ? HELD : '',
     no: row.no === null || row.no === undefined ? '' : String(row.no),
     etaTbd: false // ETA 미정 버튼(날짜 없이 저장)
   };
@@ -64,6 +70,8 @@ function newSaveKey() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   }
 }
+
+const FILL_NAMES = { fruit: '과일', ship: '운송', specKo: '스펙', loadDate: '상차일', eta: 'ETA', origin: '산지', price: '바이어가', cost: '산지가', workCost: '작업비' };
 
 /**
  * mode: new(새 줄) · edit(고치기) · dup(복제)
@@ -95,13 +103,19 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
   const [initExporterSet] = useState(() => mode === 'edit' && !!(src && src.exporterSet));
   // 입력값, 사람이 직접 고친 칸 표시(자동으로 바꾸지 않음), No. 고르기를 한 상태로 둔다.
   // 빠르게 연달아 눌러도 앞의 값이 덮이지 않게 언제나 최신 상태에서 다음 상태를 만든다.
+  // '그 줄 채우기'로 온 화면이면 방금 적은 값을 빈칸에만 넣어 둔다(저장은 사람이 누른다)
+  const [filled] = useState(() => {
+    const h = mode === 'edit' && src ? peekFill(src.id) : null;
+    return h ? { ...fillBlanks(init, h.form), absorb: h.absorb } : null;
+  });
+  useEffect(() => clearFill(), []);
   const [st, setSt] = useState(() => ({
-    form: init,
+    form: filled ? { ...init, ...filled.patch, etaTbd: init.etaTbd && !filled.patch.eta } : init,
     touched: {
       price: mode === 'edit',
       cost: mode === 'edit',
       // 과일을 비워 두고 저장한 줄의 영어는 사람이 친 것으로 본다(나중에 과일을 고르면 지워지지 않게, 2026-11-10 검토)
-      specEn: mode === 'edit' && !!src && !src.fruit && !!src.specEn,
+      specEn: mode === 'edit' && !!src && ((!src.fruit && !!src.specEn) || !!(filled && filled.patch.specEn)),
       // 복제는 새 줄이라 바이어를 바꾸면 회사도 새 바이어의 기본 회사로 따라간다
       exporter: initExporterSet,
       no: false // No.를 직접 쳤는지(안 쳤으면 바이어·ETA를 바꿀 때 다음 번호로 따라 바뀐다)
@@ -110,6 +124,7 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
   const { form, touched } = st;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [similar, setSimilar] = useState(null); // 저장하기 전에 찾은 비슷한 줄
   const [allSpecs, setAllSpecs] = useState(false); // 스펙 더 보기
   const calc = useMemo(() => parseCalc(data.calc), [data.calc]);
   const [deleteArmedAt, setDeleteArmedAt] = useState(0);
@@ -245,6 +260,10 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
       }
     }
 
+    // 물량 확보: 바이어 미정 줄에만 적는다. 바이어를 정하면 창구가 비운다
+    const st = isTbdBuyer(buyerToSave) ? form.status : '';
+    if (original ? isTbdBuyer(buyerToSave) && st !== original.status : st) out.status = st;
+
     // 스펙 영어: 사람이 직접 고쳤거나 사전에 없는 스펙일 때만 보낸다.
     // 사전에서 자동으로 채운 값을 보내면, 그사이 시트 스펙 탭에서 고친 영어를 옛 값으로 되돌릴 수 있다.
     // 과일·스펙을 바꿨으면 영어가 같아도 보낸다(안 보내면 창구가 줄의 옛 영어를 지우고, 보내야 스펙 탭에도 더해진다)
@@ -271,7 +290,26 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
     return out;
   }
 
-  async function save() {
+  /** 비슷한 줄이 있는지: 새 줄과 다음 선적 복제, 그리고 고치기에서 바이어를 바꿨을 때. 번호를 골라 일부러 더하는 선적은 뺀다 */
+  function findSimilar() {
+    const moving = mode === 'edit' && form.buyer !== init.buyer;
+    if (filled || !(mode === 'new' || asNext || moving)) return [];
+    const m = noPlan.match;
+    return similarRows(data.rows, { ...form, buyer: buyerToSave }, data.today, {
+      skipId: mode === 'edit' && src ? src.id : '',
+      skipShipment: m ? { buyer: buyerToSave, no: m.no, noYear: m.noYear } : null
+    });
+  }
+
+  /** 그 줄 채우기: 방금 적은 값을 그 줄의 빈칸에 넣은 고치기 화면으로. 고치는 중이던 줄은 그 줄을 저장한 다음에 뺀다 */
+  function fillInto(row) {
+    const absorb = mode === 'edit' ? { id: src.id, label: [buyerLabel(src.buyer), src.no ? 'No. ' + src.no : '', '합친 줄 빼기'].filter(Boolean).join(' ') } : null;
+    // 저절로 넣은 직전 바이어가는 사람이 적은 값이 아니니 넘기지 않는다
+    setFill(row.id, { ...form, price: touched.price ? form.price : '' }, absorb);
+    replace('/edit/' + encodeURIComponent(row.id));
+  }
+
+  async function save(anyway = false) {
     if (saving) return;
     if (badMoney) {
       setError('금액은 숫자나 17.3/17.8처럼 넣어 주세요.');
@@ -291,12 +329,22 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
       setError('No.가 너무 길거나 쓸 수 없는 글자(|)가 있어요.');
       return;
     }
+    if (!anyway) {
+      const found = findSimilar();
+      if (found.length) {
+        setSimilar(found);
+        return;
+      }
+    }
+    setSimilar(null);
     const changes = buildChanges();
+    // 출고리스트에서 들어온 줄을 고칠 것 없이 저장하면 '맞다'는 뜻이다: 확인필요만 뗀다
+    if (mode === 'edit' && isUnverified(src.origin) && !Object.keys(changes).length) changes.origin = originName(src.origin);
     const item = { key: saveKey, changes };
     Object.assign(item, noPlan.payload);
     if (mode === 'edit') {
       item.id = src.id;
-      if (!Object.keys(changes).length && !item.no) {
+      if (!Object.keys(changes).length && !item.no && !(filled && filled.absorb)) {
         back(buyerPath(form.buyer));
         return;
       }
@@ -320,12 +368,12 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
           fruit: form.fruit, ship: form.ship, specKo: form.specKo.trim(), specEn: norm('specEn', form.specEn),
           eta: form.etaTbd ? '' : form.eta, loadDate: form.loadDate,
           price: money('price'), cost: money('cost'), workCost: money('workCost'),
-          origin: form.origin.trim(), exporter: form.exporter || defaultExporter(data, buyerToSave), status: '', qty: '', memo: ''
+          origin: form.origin.trim(), exporter: form.exporter || defaultExporter(data, buyerToSave), status: changes.status || '', qty: '', memo: ''
         }
       };
     const label = [buyerLabel(buyerToSave), shownNo ? 'No. ' + shownNo : '', form.fruit, form.specKo.trim()].filter(Boolean).join(' ');
     setSaving(true);
-    const ok = await onSave([item], { buyer: buyerToSave, eta: form.eta, fruit: form.fruit, optimistic, label });
+    const ok = await onSave([item], { buyer: buyerToSave, eta: form.eta, fruit: form.fruit, optimistic, label, after: filled ? filled.absorb : null });
     if (!alive.current) {
       // 그사이 뒤로 가기로 화면을 떠났으면 이동하지 않는다. 실패만 알림으로 알린다(성공 알림은 App이 띄움).
       if (ok !== true && onSaveLost) onSaveLost(ok || '저장하지 못했어요.');
@@ -366,8 +414,10 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
     ? (src.updatedBy ? `마지막 수정 ${src.updatedBy}${src.updatedAt ? ' · ' + fmtKoDateTime(src.updatedAt) : ''}` : '')
     : mode === 'dup' ? (asNext ? 'ETA와 산지가를 새로 넣어 주세요' : '스펙과 가격만 고쳐 주세요') : '';
 
-  // No. 안내: 쓴 번호가 무엇을 하는지(noPlan)
-  const noHint = noPlan.hint;
+  // No. 안내: 쓴 번호가 무엇을 하는지(noPlan). 바이어 미정은 저절로 붙는 번호 안내 대신 물량 확보 버튼(2026-12-31 사용자 요청)
+  const tbdBuyer = isTbdBuyer(form.buyer);
+  const noHint = tbdBuyer && !touched.no && !noPlan.payload.join ? '' : noPlan.hint;
+  const held = tbdBuyer && form.status === HELD;
   // 바이어 미정(@미정)은 맨 앞에 "바이어 미정"으로(2026-10-30 사용자 요청). 바이어 탭에 없어도 고를 수 있다.
   const buyerOptions = [
     ...(form.buyer ? [] : [{ value: '', label: '바이어 고르기', disabled: true }]),
@@ -379,7 +429,7 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
   if (form.buyer && !buyerOptions.some((o) => o.value === form.buyer)) {
     buyerOptions.unshift({ value: form.buyer, label: `${form.buyer} (바이어 탭에 없음)` });
   }
-  const saveLabel = saving ? '저장 중…' : isTbdBuyer(buyerToSave) ? '바이어 미정으로 저장'
+  const saveLabel = saving ? '저장 중…' : held ? '물량 확보로 저장' : isTbdBuyer(buyerToSave) ? '바이어 미정으로 저장'
     : form.buyer && form.buyer.length <= 8 ? `${form.buyer} 스케줄에 저장` : '저장';
 
   return (
@@ -406,10 +456,27 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
           </div>
         )}
 
+        {filled && (
+          <div className="fill-box" role="status">
+            <p>{filled.absorb ? '이미 있던 줄이에요. 저장하면 하나로 합치고 아까 줄은 빼요.' : '이미 있던 줄이에요. 빈칸만 채워 뒀어요.'}</p>
+            {filled.diff.filter((x) => String(form[x.field] ?? '').trim() !== x.value).map((x) => (
+              <button key={x.field} type="button" className="hint-chip" onClick={() => update({ [x.field]: x.value }, [x.field])}>
+                방금 적은 {FILL_NAMES[x.field]} {x.field === 'eta' || x.field === 'loadDate' ? fmtKo(x.value) : x.value} 넣기
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="row-2 buyer-no">
           <Field label="바이어">
-            <SelectField value={form.buyer} onChange={(v) => update({ buyer: v })} options={buyerOptions} label="바이어"
-              className={isTbdBuyer(form.buyer) ? 'tbd' : ''} />
+            {/* 바이어 미정·물량 확보 줄에 바이어를 정할 때는 이름이나 나라로 찾는다(2026-12-31 사용자 요청) */}
+            {mode === 'edit' && isTbdBuyer(init.buyer) ? (
+              <BuyerPicker buyers={data.buyers} value={form.buyer} onPick={(v) => update({ buyer: v })}
+                className={held ? 'held' : tbdBuyer ? 'tbd' : ''} />
+            ) : (
+              <SelectField value={form.buyer} onChange={(v) => update({ buyer: v })} options={buyerOptions} label="바이어"
+                className={held ? 'held' : tbdBuyer ? 'tbd' : ''} />
+            )}
           </Field>
           <Field label="No.">
             <TextField value={noPlan.shown} onChange={(v) => update({ no: v }, ['no'])} label="No. (인보이스 번호)"
@@ -422,6 +489,12 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
           </Field>
         </div>
         {noHint && <p className="hint">{noHint}</p>}
+        {tbdBuyer && (
+          <button type="button" className={'held-btn' + (held ? ' on' : '')} aria-pressed={held}
+            onClick={() => update({ status: held ? '' : HELD })}>
+            {held ? <MarkText>물량 확보</MarkText> : '물량 확보'}
+          </button>
+        )}
 
         <Field label="과일">
           <div className="chips">
@@ -438,6 +511,9 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
         </Field>
 
         <Field label="산지">
+          {mode === 'edit' && isUnverified(src.origin) && (
+            <p className="hint"><span className="unv-chip">산지 확인필요</span> 출고리스트에서 들어온 줄이에요. 저장하면 확인된 줄이 돼요.</p>
+          )}
           {/* 산지 칸 바로 옆에 산지 미정 버튼(2026-10-30 사용자 요청 "산지칸 옆에 산지미정칸").
               누르면 산지 칸에 '미정'이 들어가고 목록에 빨간 꼬리표로 보인다 */}
           <div className="origin-row">
@@ -491,6 +567,7 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
               placeholder={form.etaTbd ? 'ETA 미정' : '날짜 고르기'} />
           </Field>
         </div>
+        {mode === 'edit' && <MarkNotes src={src} form={form} />}
         <div className="eta-tbd">
           <Chip on={form.etaTbd}
             onClick={() => update(form.etaTbd ? { etaTbd: false } : { etaTbd: true, eta: '' })}>
@@ -564,8 +641,33 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
 
       <div className="bottom-bar two">
         <button type="button" className="btn-secondary" onClick={close} disabled={saving}>취소</button>
-        <button type="button" className="btn-primary" onClick={save} disabled={saving}>{saveLabel}</button>
+        <button type="button" className="btn-primary" onClick={() => save()} disabled={saving}>{saveLabel}</button>
       </div>
+
+      {similar && (
+        <SimilarSheet rows={similar} moving={mode === 'edit'} onFill={fillInto} onAdd={() => save(true)} onClose={() => setSimilar(null)} />
+      )}
+    </div>
+  );
+}
+
+/** 지금 확인 표시와 누가 언제 했는지. 날짜를 바꾸면 풀린다는 것도 알린다(누르는 곳은 바이어 화면의 날짜) */
+function MarkNotes({ src, form }) {
+  const lines = [];
+  if (loadChecked(src)) {
+    lines.push({ k: 'load', off: form.loadDate !== src.loadDate || form.eta !== src.eta, name: '상차일 확인', by: markBy(src.loadCheckBy) });
+  }
+  if (etaConfirmed(src)) {
+    lines.push({ k: 'eta', off: form.eta !== src.eta || form.buyer !== src.buyer, name: '바이어 컨펌', by: markBy(src.etaConfirmBy) });
+  }
+  if (!lines.length) return null;
+  return (
+    <div className="mark-notes">
+      {lines.map((l) => (
+        <p key={l.k} className={l.k}>
+          {l.off ? `저장하면 ${l.name}이 풀려요.` : <><MarkText>{l.name}</MarkText>{l.by && <span>{l.by}</span>}</>}
+        </p>
+      ))}
     </div>
   );
 }
@@ -594,6 +696,7 @@ function optimisticPatch(changes, item) {
     patch[f] = MONEY_FIELDS.includes(f) && (v === '' || v === null) ? null : v;
   }
   if (item.no) patch.no = isPlainNo(item.no) ? Number(item.no) : item.no;
-  else if ('buyer' in changes) patch.no = null; // 새 바이어의 번호는 저장할 때 창구가 붙인다
+  if ('buyer' in changes && !isTbdBuyer(changes.buyer)) patch.status = '';
+  if (!item.no && 'buyer' in changes) patch.no = null; // 새 바이어의 번호는 저장할 때 창구가 붙인다
   return patch;
 }
