@@ -427,9 +427,12 @@ export function guideText(res) {
 
 const filled = (v) => v !== null && v !== undefined && str(v) !== '';
 
+/** 산지가와 바이어가 가운데 하나만 있는지. 둘 다 있거나 둘 다 비면 안내하지 않는다(목록·입력 화면 공통) */
+export const needsGuide = (row) => filled(row.cost) !== filled(row.price);
+
 /** 목록에서 보일 안내: 산지가·바이어가 가운데 하나만 있는 줄만. 없으면 null */
 export function rowGuide(calc, data, row) {
-  if (!calc || filled(row.cost) === filled(row.price)) return null;
+  if (!calc || !needsGuide(row)) return null;
   return guideText(breakeven(calc, data, row, filled(row.cost) ? 'price' : 'cost'));
 }
 

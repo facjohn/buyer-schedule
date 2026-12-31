@@ -93,7 +93,7 @@ export function orderFlow(rows, today, running) {
   const text = last < today
     ? ask ? `상차 끊긴 지 ${base.since}일` : '다음 오더 아직 없음'
     : ask ? `${fmtKoShort(last)} 뒤 비어요` : '' /* 넉넉히 잡힌 바이어는 글자 없이(2026-12-31 사용자 요청) */;
-  return { ...base, due, state: ask ? 'ask' : 'ok', text };
+  return { ...base, due, state: ask ? 'ask' : 'ok', cut: ask && last < today, text };
 }
 
 /** 바이어마다의 오더 흐름. Map(바이어 이름 → orderFlow) */
@@ -110,9 +110,12 @@ export function orderFlows(data) {
 }
 
 /**
- * 홈 바둑판 칸에 오더 흐름을 붙인다. 순서는 buyerCards 그대로(다음 상차 가까운 순, 다 실었으면 ETA 순)이고 주황 띠가 있어도 자리를 옮기지 않는다
- * (2026-12-31 사용자 요청 "순서가 예정일이 앞에 있는 순서대로 뜨게").
+ * 홈 바둑판 칸에 오더 흐름을 붙인다. 순서는 buyerCards 그대로(다음 상차 가까운 순, 다 실었으면 ETA 순)이고,
+ * '상차 끊긴 지 N일' 칸은 뒤로 모아 날수가 적은 순으로 놓는다(2026-12-31 사용자 요청 "뒤로 정렬 몰아줘 ... 작은숫자부터 큰숫자 순으로").
+ * 이번 시즌 오더가 없는 칸은 날수를 모르니 그 뒤 맨 끝. 'N일 뒤 비어요' 칸은 실을 것이 남아 있어 제자리.
  */
 export function flowTiles(cards, flows) {
-  return cards.map((c) => (c.tbd ? c : { ...c, flow: flows.get(c.buyer.name) }));
+  const group = (c) => (c.tbd ? (c.count ? 0 : 2) : !c.flow ? 0 : c.flow.cut ? 1 : c.flow.state === 'rest' && !c.count ? 2 : 0);
+  return cards.map((c) => (c.tbd ? c : { ...c, flow: flows.get(c.buyer.name) }))
+    .sort((a, b) => group(a) - group(b) || (group(a) === 1 ? a.flow.since - b.flow.since : 0));
 }

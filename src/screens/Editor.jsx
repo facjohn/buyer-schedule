@@ -11,7 +11,7 @@ import { isPlainNo, planNo } from '../lib/noPlan.js';
 import { TBD_BUYER, TBD_ORIGIN, buyerLabel, isTbdBuyer, isTbdOrigin } from '../lib/undecided.js';
 import { HELD, etaConfirmed, isUnverified, loadChecked, markBy, originName } from '../lib/marks.js';
 import { clearFill, fillBlanks, peekFill, setFill, similarRows } from '../lib/similar.js';
-import { baseFruit, breakeven, guideText, hasSpec, matchSpec, moreSpecs, parseCalc, specButtons, toggleSpec, workValues } from '../lib/breakeven.js';
+import { baseFruit, breakeven, guideText, hasSpec, matchSpec, moreSpecs, needsGuide, parseCalc, specButtons, toggleSpec, workValues } from '../lib/breakeven.js';
 import { back, buyerPath, replace, setLeaveGuard } from '../router.js';
 import { Chip, DateField, Field, MoneyField, Segmented, SelectField, TextField } from '../components/Controls.jsx';
 import { IconAlert, IconClose, IconTrash } from '../components/icons.jsx';
@@ -183,7 +183,8 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
     no: src && !asNext ? src.no : null, noYear: src ? src.noYear : null,
     price: form.price, cost: form.cost, workCost: form.workCost
   };
-  const guides = calc ? { price: breakeven(calc, data, live, 'price'), cost: breakeven(calc, data, live, 'cost') } : {};
+  // 산지가와 바이어가가 둘 다 채워지면 안내하지 않는다(2026-12-31 사용자 요청)
+  const guides = calc && needsGuide(live) ? { price: breakeven(calc, data, live, 'price'), cost: breakeven(calc, data, live, 'cost') } : {};
   const isPear = baseFruit(form.fruit) === '배';
   const isBerry = baseFruit(form.fruit) === '딸기';
   const workIn = workValues(form.workCost) === 'in';

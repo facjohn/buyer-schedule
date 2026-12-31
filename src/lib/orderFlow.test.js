@@ -69,11 +69,16 @@ describe('칸 순서', () => {
   const data = { today, buyers: ['가', '나', '다', '라', '@미정'].map((name) => ({ name, country: '대만' })), rows: [
     row('가', '2026-12-10'), row('나', '2026-12-03'), row('나', '2026-12-10'), row('나', '2026-12-12'), row('다', '2027-01-20'), row('@미정', '2027-01-07')
   ] };
-  it('순서는 원래 바둑판 그대로: 주황 띠가 자리를 옮기지 않는다', () => {
-    const cards = buyerCards(data);
-    const tiles = flowTiles(cards, orderFlows(data));
-    expect(tiles.map((c) => c.buyer.name).join()).toBe('@미정,다,가,나,라');
-    expect(tiles.map((c) => (c.flow ? c.flow.state : '')).join()).toBe(',ok,ask,ask,rest');
+  it('상차 끊긴 바이어는 뒤로 모아 날수가 적은 순, 이번 시즌 오더가 없으면 맨 끝', () => {
+    const tiles = flowTiles(buyerCards(data), orderFlows(data));
+    expect(tiles.map((c) => c.buyer.name).join()).toBe('@미정,다,나,가,라');
+    expect(tiles.filter((c) => c.flow && c.flow.cut).map((c) => c.flow.since)).toEqual([18, 20]);
+  });
+  it('배가 아직 가는 중이어도 끊겼으면 뒤로, 실을 것이 남은 칸은 제자리', () => {
+    const more = { ...data, rows: [...data.rows, row('라', today, { ship: '항공' })] };
+    const tiles = flowTiles(buyerCards(more), orderFlows(more));
+    expect(tiles.map((c) => c.buyer.name).join()).toBe('@미정,라,다,나,가');
+    expect(tiles.find((c) => c.buyer.name === '라').flow).toMatchObject({ state: 'ask', cut: false });
   });
 });
 

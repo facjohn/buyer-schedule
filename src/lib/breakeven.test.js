@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MOCK_CALC } from '../dev/mockCalc.js';
-import { breakeven, guideText, inlandOf, moreSpecs, parseCalc, parsePiece, rowGuide, toggleSpec, values, workValues } from './breakeven.js';
+import { breakeven, guideText, inlandOf, moreSpecs, needsGuide, parseCalc, parsePiece, rowGuide, toggleSpec, values, workValues } from './breakeven.js';
 
 const calc = parseCalc(MOCK_CALC);
 const buyers = [
@@ -163,6 +163,12 @@ describe('화면', () => {
     expect(rowGuide(calc, data, { ...base, price: 20 }).title).toBe('산지가 최대');
     expect(rowGuide(calc, data, { ...base, price: 20, cost: 20000 })).toBeNull();
     expect(rowGuide(calc, data, base)).toBeNull();
+  });
+  it('둘 다 채워지거나 둘 다 비면 입력 화면에도 안내하지 않는다', () => {
+    expect(needsGuide({ cost: '20,000', price: '' })).toBe(true);
+    expect(needsGuide({ cost: null, price: 20 })).toBe(true);
+    expect(needsGuide({ cost: '20,000', price: '20' })).toBe(false);
+    expect(needsGuide({ cost: '', price: ' ' })).toBe(false);
   });
   it('기준을 작게 적고, 오래된 운임은 며칠 지났는지 적는다', () => {
     expect(rowGuide(calc, data, { ...base, price: 20 }).small).toBe('');
