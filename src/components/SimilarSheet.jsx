@@ -33,7 +33,7 @@ export default function SimilarSheet({ rows, moving, onFill, onAdd, onClose }) {
               </div>
               <div className="num">상차 {fmtKo(r.loadDate) || '미정'} · ETA {fmtKo(r.eta) || '미정'}</div>
               <div className="similar-by">
-                {isUnverified(r.origin) ? '출고리스트에서 들어온 줄이에요' : r.updatedBy ? `마지막으로 고친 사람 ${r.updatedBy}` : ''}
+                {isUnverified(r.origin) ? '출고리스트에서 들어온 줄이에요' : ''}
               </div>
               {!auto && !r.pending && (
                 <button type="button" className="btn-secondary" onClick={() => onFill(r)}>{moving ? '그 줄에 합치기' : '그 줄 채우기'}</button>

@@ -1,6 +1,6 @@
 // 확인 표시(바이어 컨펌 · 확인), 확인필요·물량 확보 꼬리표. 색만으로 구분하지 않게 글자와 ✓를 늘 같이 쓴다. JPG에는 쓰지 않는다.
 import { useRef } from 'react';
-import { NEED_ETA, NEED_LOAD, allChecked, etaConfirmed, isHeld, isUnverified, loadChecked, needsEta, needsLoad, originName } from '../lib/marks.js';
+import { NEED_ETA, allChecked, etaConfirmed, isHeld, isUnverified, loadChecked, needLoadText, needsEta, needsLoad, originName } from '../lib/marks.js';
 import { isTbdOrigin } from '../lib/undecided.js';
 import { IconCheck } from './icons.jsx';
 import TbdChip from './TbdChip.jsx';
@@ -50,7 +50,7 @@ export function MarkChips({ row, only, today }) {
     <>
       {etaConfirmed(row) && <span className="mark-chip eta"><MarkText>바이어 컨펌</MarkText></span>}
       {loadChecked(row) && <span className="mark-chip load"><MarkText>확인</MarkText></span>}
-      {needsLoad(row, today) && <span className="need-chip">{NEED_LOAD}</span>}
+      {needsLoad(row, today) && <span className="need-chip">{needLoadText(row)}</span>}
       {needsEta(row, today) && <span className="need-chip">{NEED_ETA}</span>}
     </>
   );

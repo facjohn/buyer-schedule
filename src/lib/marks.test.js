@@ -1,4 +1,4 @@
-import { needsEta, needsLoad } from './marks.js';
+import { NEED_ETA, needLoadText, needsEta, needsLoad } from './marks.js';
 import { describe, it, expect } from 'vitest';
 import { allChecked, canCheckLoad, canConfirmEta, etaConfirmed, isHeld, isUnverified, loadChecked, loadKey, markBy, originName } from './marks.js';
 import { fillBlanks, similarRows } from './similar.js';
@@ -29,7 +29,9 @@ describe('확인 표시가 살아 있는지', () => {
     expect(canConfirmEta(row({ pending: true }), today)).toBe(false);
   });
   it('기록 글자', () => {
-    expect(markBy('직원A 2026-12-31 00:05')).toBe('직원A 12월 31일 00:05');
+    expect(markBy('직원A 2026-12-31 00:05')).toBe('12월 31일 00:05');
+    expect(markBy('직원A (메모) 2026-12-31 10:50')).toBe('12월 31일 10:50');
+    expect(markBy('직원A')).toBe('');
     expect(markBy('')).toBe('');
   });
 });
@@ -110,5 +112,15 @@ describe('확인 필요', () => {
     expect(need({ loadDate: '' })).toEqual([false, true]);
     expect(need({ eta: '' })).toEqual([true, false]);
     expect(need({ buyer: '@미정' })).toEqual([true, false]);
+  });
+  it('문구는 과일에 따라 담당을 부른다', () => {
+    expect(NEED_ETA).toBe('John님 바이어 ETA 컨펌해주세요');
+    for (const fruit of ['샤인머스캣', '포도', '딸기', '설향 딸기']) expect(needLoadText({ fruit })).toBe('HoHo님 상차일 컨펌해주세요');
+    for (const fruit of ['배', '신고배', '키위', '단감', '귤']) expect(needLoadText({ fruit })).toBe('Mr.Pear님 상차일 컨펌해주세요');
+    expect(needLoadText({ fruit: '' })).toBe('상차일 컨펌해주세요');
+  });
+  it('안내를 시작할 때 이미 있던 선적에는 안 나오고 다음 선적부터 나온다', () => {
+    expect(need({ id: 'eb07dfab7ecc' })).toEqual([false, false]);
+    expect(need({ id: '0123456789ab' })).toEqual([true, true]);
   });
 });

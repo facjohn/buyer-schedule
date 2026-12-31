@@ -8,7 +8,7 @@ import { loadedPast, shortNo } from '../lib/schedule.js';
 import { IconLock } from './icons.jsx';
 import { fruitToneClass } from '../lib/fruitTone.js';
 import { isTbdBuyer, isTbdRow } from '../lib/undecided.js';
-import { NEED_ETA, NEED_LOAD, allChecked, canCheckLoad, canConfirmEta, etaConfirmed, isHeld, loadChecked, needsEta, needsLoad } from '../lib/marks.js';
+import { NEED_ETA, allChecked, canCheckLoad, canConfirmEta, etaConfirmed, isHeld, loadChecked, needLoadText, needsEta, needsLoad } from '../lib/marks.js';
 import { DateMark, MarkChips, MarkText, OriginChips, TbdBuyerChip } from './Marks.jsx';
 import PriceGuide, { guideLabel } from './PriceGuide.jsx';
 
@@ -62,7 +62,7 @@ export default function ScheduleRow({ row, currency, today, showBuyer, guide, on
         <span className="dlabel">상차</span>
         <span className="dval">
           {!row.loadDate ? <span className="empty">—</span> : onMark && canCheckLoad(row, today) ? (
-            <DateMark kind="load" on={checked} text="확인" need={needsLoad(row, today) ? NEED_LOAD : ''} onPress={() => onMark('load')}
+            <DateMark kind="load" on={checked} text="확인" need={needsLoad(row, today) ? needLoadText(row) : ''} onPress={() => onMark('load')}
               label={`상차일 ${fmtKo(row.loadDate)} ${checked ? '확인됨, 누르면 풀기' : (needsLoad(row, today) ? '확인 필요, ' : '') + '누르면 확인으로 표시'}`}>
               <span className="load">{fmtKo(row.loadDate)}</span>
             </DateMark>

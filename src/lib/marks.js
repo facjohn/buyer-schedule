@@ -39,10 +39,17 @@ export function canCheckLoad(r, today) {
  * 아직 확인이 안 된 날짜(2026-12-31 사용자 요청 "체크가 확인이 안 돼 있으면", "ETA 확인 필요 이렇게만").
  * 상차가 끝나지 않은 선적만. 날짜가 비었으면 확인할 것이 없고, 바이어 미정 줄은 ETA를 컨펌할 바이어가 없다.
  * 확인한 뒤 날짜가 바뀌어 표시가 풀리면 다시 나온다.
+ * 문구(2026-12-31 사용자 요청): ETA는 바이어 담당, 상차일은 과일에 따라 산지 담당을 부른다. 과일이 비면 부르는 이름 없이.
  */
-export const NEED_LOAD = '상차 확인 필요';
-export const NEED_ETA = 'ETA 확인 필요';
-const waiting = (r, today) => !!(r && today && !(r.loadDate && r.loadDate < today));
+export const NEED_ETA = 'John님 바이어 ETA 컨펌해주세요';
+export function needLoadText(r) {
+  const fruit = String((r && r.fruit) || '').trim();
+  const who = !fruit ? '' : /포도|머스캣|딸기/.test(fruit) ? 'HoHo님 ' : 'Mr.Pear님 ';
+  return `${who}상차일 컨펌해주세요`;
+}
+// 안내는 다음 차수부터(2026-12-31 사용자 요청). 그때 이미 있던 미확인 선적의 id라 안내하지 않는다(누르면 표시는 된다)
+const NO_NOTICE = new Set(['eb07dfab7ecc', 'b0c2f3f491fb', '86dc7278abc7', 'f16139441879', '118d4407feb3', '236d8104fcb5', '44d672e80020', 'bfa4f7c24a2b', 'd38863fa0f7c']);
+const waiting = (r, today) => !!(r && today && !NO_NOTICE.has(r.id) && !(r.loadDate && r.loadDate < today));
 export function needsLoad(r, today) {
   return waiting(r, today) && !!r.loadDate && !loadChecked(r);
 }
@@ -50,11 +57,11 @@ export function needsEta(r, today) {
   return waiting(r, today) && !!r.eta && r.eta >= today && !isTbdBuyer(r.buyer) && !etaConfirmed(r);
 }
 
-/** 기록 '직원A 2026-12-31 00:05' → '직원A 12월 31일 00:05' */
+/** 기록 '직원A 2026-12-31 00:05' → '12월 31일 00:05'. 이름은 화면에 보이지 않는다(2026-12-31 사용자 요청) */
 export function markBy(text) {
-  const m = /^(.*?)\s*(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?$/.exec(String(text || '').trim());
-  if (!m || !isIso(m[2])) return String(text || '').trim();
-  return [m[1], fmtKoShort(m[2]), m[3]].filter(Boolean).join(' ');
+  const m = /(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?$/.exec(String(text || '').trim());
+  if (!m || !isIso(m[1])) return '';
+  return [fmtKoShort(m[1]), m[2]].filter(Boolean).join(' ');
 }
 
 /** 산지가 '확인필요'로 끝나는 줄(출고리스트에서 자동으로 들어온 줄) */

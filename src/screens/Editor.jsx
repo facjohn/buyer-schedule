@@ -412,7 +412,7 @@ export default function Editor({ data, mode, id, presetBuyer, dupAs = 'same', on
   const title = mode === 'edit' ? '스케줄 고치기'
     : mode === 'dup' ? (asNext ? '다음 선적으로 복제' : '같은 컨테이너에 사이즈 추가') : '새 스케줄';
   const subtitle = mode === 'edit'
-    ? (src.updatedBy ? `마지막 수정 ${src.updatedBy}${src.updatedAt ? ' · ' + fmtKoDateTime(src.updatedAt) : ''}` : '')
+    ? (src.updatedAt ? `마지막 수정 ${fmtKoDateTime(src.updatedAt)}` : '')
     : mode === 'dup' ? (asNext ? 'ETA와 산지가를 새로 넣어 주세요' : '스펙과 가격만 고쳐 주세요') : '';
 
   // No. 안내: 쓴 번호가 무엇을 하는지(noPlan). 바이어 미정은 저절로 붙는 번호 안내 대신 물량 확보 버튼(2026-12-31 사용자 요청)
