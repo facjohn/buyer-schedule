@@ -116,8 +116,12 @@ describe('확인 필요', () => {
   it('문구는 과일에 따라 담당을 부른다', () => {
     expect(NEED_ETA).toBe('John님 바이어 ETA 컨펌해주세요');
     for (const fruit of ['샤인머스캣', '포도']) expect(needLoadText({ fruit })).toBe('HoHo님 상차일 컨펌해주세요');
-    for (const fruit of ['배', '신고배', '키위', '단감', '귤', '딸기', '설향 딸기']) expect(needLoadText({ fruit })).toBe('Mr.Pear님 상차일 컨펌해주세요');
+    for (const fruit of ['배', '신고배', '키위', '단감', '귤']) expect(needLoadText({ fruit })).toBe('Mr.Pear님 상차일 컨펌해주세요');
     expect(needLoadText({ fruit: '' })).toBe('상차일 컨펌해주세요');
+  });
+  it('딸기는 상차일 안내 없이 ETA 안내만 나온다', () => {
+    for (const fruit of ['딸기', '설향 딸기']) expect(need({ fruit })).toEqual([false, true]);
+    expect(need({ fruit: '단감' })).toEqual([true, true]);
   });
   it('안내를 시작할 때 이미 있던 선적에는 안 나오고 다음 선적부터 나온다', () => {
     expect(need({ id: 'eb07dfab7ecc' })).toEqual([false, false]);

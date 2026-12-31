@@ -39,7 +39,7 @@ export function canCheckLoad(r, today) {
  * 아직 확인이 안 된 날짜(2026-12-31 사용자 요청 "체크가 확인이 안 돼 있으면", "ETA 확인 필요 이렇게만").
  * 상차가 끝나지 않은 선적만. 날짜가 비었으면 확인할 것이 없고, 바이어 미정 줄은 ETA를 컨펌할 바이어가 없다.
  * 확인한 뒤 날짜가 바뀌어 표시가 풀리면 다시 나온다.
- * 문구(2026-12-31 사용자 요청): ETA는 바이어 담당, 상차일은 산지 담당(포도만 HoHo님, 딸기를 포함한 그 밖의 과일은 Mr.Pear님)을 부른다. 과일이 비면 부르는 이름 없이.
+ * 문구(2026-12-31 사용자 요청): ETA는 바이어 담당, 상차일은 산지 담당(포도는 HoHo님, 그 밖의 과일은 Mr.Pear님)을 부른다. 과일이 비면 부르는 이름 없이.
  */
 export const NEED_ETA = 'John님 바이어 ETA 컨펌해주세요';
 export function needLoadText(r) {
@@ -50,8 +50,9 @@ export function needLoadText(r) {
 // 안내는 다음 차수부터(2026-12-31 사용자 요청). 그때 이미 있던 미확인 선적의 id라 안내하지 않는다(누르면 표시는 된다)
 const NO_NOTICE = new Set(['eb07dfab7ecc', 'b0c2f3f491fb', '86dc7278abc7', 'f16139441879', '118d4407feb3', '236d8104fcb5', '44d672e80020', 'bfa4f7c24a2b', 'd38863fa0f7c']);
 const waiting = (r, today) => !!(r && today && !NO_NOTICE.has(r.id) && !(r.loadDate && r.loadDate < today));
+// 딸기는 상차일 컨펌이 없어도 된다(2026-12-31 사용자 요청). ETA 안내는 그대로 나오고, 상차일을 눌러 표시하는 것도 된다
 export function needsLoad(r, today) {
-  return waiting(r, today) && !!r.loadDate && !loadChecked(r);
+  return waiting(r, today) && !!r.loadDate && !/딸기/.test(String(r.fruit || '')) && !loadChecked(r);
 }
 export function needsEta(r, today) {
   return waiting(r, today) && !!r.eta && r.eta >= today && !isTbdBuyer(r.buyer) && !etaConfirmed(r);
